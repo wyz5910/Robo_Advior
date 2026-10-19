@@ -1,7 +1,7 @@
-Flask
-matplotlib
-numpy
-pandas
-scipy
+flask
 yfinance
+pandas
+numpy
+matplotlib
+scipy
 gunicorn
