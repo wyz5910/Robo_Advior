@@ -229,6 +229,12 @@ def evaluate_questionnaire(request):
     investor_types = ["保守型", "穩健型", "成長型"]
     investor_type = investor_types[final_level]
 
+    if tolerance_level < capacity_level:
+       type_reason = "你的風險偏好較高，但目前財務條件限制了可承受風險。"
+    elif capacity_level < tolerance_level:
+        type_reason = "目前財務條件較適合採取保守一點的配置。"
+    else:
+        type_reason = "你的風險偏好與目前財務條件大致相符。"
 
     dimension_details = [
         {
