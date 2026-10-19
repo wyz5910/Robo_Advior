@@ -25,8 +25,9 @@ def mpt():
     if downloaded.empty:
         raise RuntimeError("行情來源沒有回傳資料")
 
-    prices = downloaded["Adj Close"].reindex(columns=tickets)
-    returns = prices.pct_change(fill_method=None).dropna(how="any")
+    df = downloaded["Adj Close"].reindex(columns=tickets)
+    df.to_csv("data.csv", encoding="utf-8-sig")
+    returns = df.pct_change(fill_method=None).dropna(how="any")
 
     if len(returns) < 252:
         raise RuntimeError("有效歷史資料不足一年")
