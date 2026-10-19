@@ -70,10 +70,12 @@ def evaluate_questionnaire(request):
     traditional_score = round((tr_score-5) / (21-5) * 100)
 
     behavior_answers = [
-        request.form.get("be_1", ""),
-        request.form.get("be_2", ""),
-        request.form.get("be_3", ""),
+        (request.form.get("be_1") or "").strip(),
+        (request.form.get("be_2") or "").strip(),
+        (request.form.get("be_3") or "").strip()
     ]
+    if any(not answer for answer in behavior_answers):
+        abort(400, description="請完成所有行為評估回答")
     if any(len(answer) > 1000 for answer in behavior_answers):
         abort(400, description="每段行為評估回答最多 1000 字")
     behavior_questions = [
@@ -159,8 +161,6 @@ def evaluate_questionnaire(request):
             investment_score = 20
         elif inv_ratio <= 1.5:
             investment_score = 12
-        elif inv_ratio == 0:
-            investment_score = 10
         else:
             investment_score = 5  # 投資超過年結餘，可能過度槓桿
 
@@ -208,15 +208,26 @@ def evaluate_questionnaire(request):
 
 
     score = round(traditional_score * 0.35 + behavior_score * 0.20 + financial_score * 0.45)
-    if score <= 35:
-        investor_type = "保守型"
-        type_reason = "目前較需要優先保護本金與建立財務緩衝。"
-    elif score <= 65:
-        investor_type = "穩健型"
-        type_reason = "具備一定的投資承受度，適合在成長與穩定之間取得平衡。"
-    else:
-        investor_type = "成長型"
-        type_reason = "風險承受度與整體準備度相對較高，可著重長期成長與分散配置。"
+
+    def score_band(score):
+        if score < 35:
+            return 0  # 保守
+        if score <= 65:
+            return 1  # 穩健
+        return 2      # 成長
+
+    risk_tolerance_score = round(
+       traditional_score * 0.7 + behavior_score * 0.3
+    )
+
+    tolerance_level = score_band(risk_tolerance_score)
+    capacity_level = score_band(financial_score)
+
+    # 取較保守的限制
+    final_level = min(tolerance_level, capacity_level)
+
+    investor_types = ["保守型", "穩健型", "成長型"]
+    investor_type = investor_types[final_level]
 
 
     dimension_details = [

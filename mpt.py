@@ -1,7 +1,6 @@
 import yfinance as yf
 import pandas as pd
 import numpy as np
-import matplotlib.pyplot as plt
 from scipy.optimize import minimize
 
 tickets=['0050.TW','0056.TW','00662.TW','00679B.TWO','00878.TW','00635U.TW']
@@ -11,15 +10,30 @@ end='2026-10-01'
 risk=0.0015 #無風剪利率
 
 
+
 def mpt():
-    df=yf.download(tickets,start=start,end=end,auto_adjust=False,progress=False,threads=False)['Adj Close'].dropna(how='all')
-    df.to_csv('data.csv')
+    downloaded = yf.download(
+        tickets,
+        period="5y",
+        interval="1d",
+        auto_adjust=False,
+        progress=False,
+        threads=False,
+        timeout=20,
+    )
 
+    if downloaded.empty:
+        raise RuntimeError("行情來源沒有回傳資料")
 
-    returns=df.pct_change(fill_method=None).dropna(how='any')
-    ept_returns=returns.mean()*days
-    cov_matrix=returns.cov()*days
-    cov_value=cov_matrix.to_numpy()
+    prices = downloaded["Adj Close"].reindex(columns=tickets)
+    returns = prices.pct_change(fill_method=None).dropna(how="any")
+
+    if len(returns) < 252:
+        raise RuntimeError("有效歷史資料不足一年")
+
+    ept_returns = returns.mean() * days
+    cov_matrix = returns.cov() * days
+    cov_value = cov_matrix.to_numpy()
     asset=len(tickets)
 
 #限制放空
@@ -96,22 +110,18 @@ def mpt():
     p_vars=np.einsum('ij,jk,ik->i',rand_weight,cov_value,rand_weight)
     p_vol=np.sqrt(np.maximum(p_vars,0))
 
-    plt.figure(figsize=(9,6))
-    plt.scatter(p_vol,p_returns,c=(p_returns-risk)/p_vol,cmap='viridis',s=10,alpha=0.4,label='Simulatates Portfolios')
-    plt.colorbar(label='Shape Ratio')
-    
-    plt.scatter(mvp_vol, mvp_ret, color="green", marker="o", s=150, label="Conservative (MVP)", zorder=5)
-    plt.scatter(s_vol,max_sharpe_ret, color="gold", marker="^", s=150, label="Moderate (Max Sharpe)", zorder=5)
-    plt.scatter(agg_vol, agg_ret, color="red", marker="s", s=150, label="Aggressive", zorder=5)
+    chart_data = {
+        "simulated": [
+            {"x": float(vol), "y": float(ret)}
+            for vol, ret in zip(p_vol, p_returns)
+        ],
+        "mvp": {"x": float(mvp_vol), "y": float(mvp_ret)},
+        "max_sharpe": {"x": float(s_vol), "y": float(max_sharpe_ret)},
+        "aggressive": {"x": float(agg_vol), "y": float(agg_ret)},
+    }
 
-    plt.xlabel("Annualized Volatility (σ)")
-    plt.ylabel("Annualized Expected Return")
-    plt.title("Efficient Frontier and Investor Optimal Portfolios")
-    plt.legend()
-    plt.grid(True, linestyle="--", alpha=0.6)
-    plt.tight_layout()
-    plt.savefig("static/efficient_frontier.png", dpi=300)
-    plt.close()
-
-    return porfolio
+    return {
+        "portfolios": porfolio,
+        "chart": chart_data,
+    }
 
