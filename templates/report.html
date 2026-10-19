@@ -9,15 +9,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <style>
-        ::selection {
-            background: #ead5cf;
-            color: #3F3437;
-        }
-
-        :focus-visible {
-            outline: 3px solid #C48678;
-            outline-offset: 3px;
-        }
+        ::selection {background: #ead5cf;color: #3F3437;}
+        :focus-visible {outline: 3px solid #C48678;outline-offset: 3px;}
     </style>
 </head>
 
@@ -134,8 +127,8 @@
                     <p class="text-xs text-[#849294] mt-1">基於歷史數據進行蒙地卡羅模擬（Monte Carlo Simulation）之 4,000 組投資組合夏普比率前緣邊界。</p>
                 </div>
                 
-                <div class="overflow-hidden rounded-3xl border border-[#E5DDDA] bg-white p-4 shadow-sm">
-                    <img src="{{ url_for('static', filename='efficient_frontier.png') }}" alt="投資組合風險與報酬圖" class="w-full h-auto rounded-2xl">
+                <div class="h-[420px] rounded-3xl border border-[#E5DDDA] bg-white p-4">
+                    <canvas id="frontierChart" aria-label="投資組合風險與報酬圖"></canvas>
                 </div>
             </section>
 
@@ -199,8 +192,59 @@
                 }
             }
         });
+                const frontier = {{ chart_data | tojson }};
+
+        new Chart(document.getElementById("frontierChart"), {
+            type: "scatter",
+            data: {
+                datasets: [
+                    {
+                        label: "隨機模擬組合",
+                        data: frontier.simulated,
+                        backgroundColor: "rgba(120, 180, 150, 0.35)",
+                        pointRadius: 2,
+                    },
+                    {
+                        label: "最低變異數",
+                        data: [frontier.mvp],
+                        backgroundColor: "#16803C",
+                        pointRadius: 7,
+                    },
+                    {
+                        label: "最大夏普",
+                        data: [frontier.max_sharpe],
+                        backgroundColor: "#E8B900",
+                        pointRadius: 7,
+                    },
+                    {
+                        label: "高目標報酬",
+                        data: [frontier.aggressive],
+                        backgroundColor: "#E53935",
+                        pointRadius: 7,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        type: "linear",
+                        title: { display: true, text: "年化波動率" },
+                        ticks: {
+                            callback: value => `${(value * 100).toFixed(0)}%`,
+                        },
+                    },
+                    y: {
+                        title: { display: true, text: "年化預期報酬" },
+                        ticks: {
+                            callback: value => `${(value * 100).toFixed(0)}%`,
+                        },
+                    },
+                },
+            },
+        });
     </script>
-    <section>
 
 </body>
 
