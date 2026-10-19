@@ -11,6 +11,23 @@
     <style>
         ::selection {background: #ead5cf;color: #3F3437;}
         :focus-visible {outline: 3px solid #C48678;outline-offset: 3px;}
+  
+        @media print {
+            body {
+                background-color: #ffffff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .no-print {
+                display: none !important;
+            }
+            header {
+                position: static !important;
+            }
+            main {
+                padding: 0 !important;
+                max-width: 100% !important;
+            }
     </style>
 </head>
 
@@ -133,11 +150,17 @@
             </section>
 
             <!-- 頁尾 -->
-            <footer class="flex flex-col gap-6 border-t border-[#E5DDDA] pt-10 text-sm leading-7 text-[#849294] sm:flex-row sm:items-center sm:justify-between">
+
+            <footer class="flex flex-col gap-6 border-t border-[#E5DDDA] pt-10 text-sm leading-7 text-[#849294] sm:flex-row sm:items-center sm:justify-between no-print">
                 <p>以上分析結果僅供學術研究與個人投資參考，實際投資前請謹慎評估個人風險承擔能力。</p>
-                <a href="/" class="inline-flex items-center justify-center gap-3 rounded-full bg-[#3F3437] px-8 py-4 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#6F3040] focus:outline-none focus:ring-4 focus:ring-[#ead5cf] shrink-0">
-                    重新進行評估 <span aria-hidden="true">→</span>
-                </a>
+                <div class="flex items-center gap-4">
+                    <button onclick="window.print()" class="inline-flex items-center justify-center gap-3 rounded-full bg-[#6F3040] px-7 py-4 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#52232f] focus:outline-none focus:ring-4 focus:ring-[#ead5cf]">
+                        📥 下載 / 列印 PDF 報告
+                    </button>
+                    <a href="/" class="inline-flex items-center justify-center gap-3 rounded-full bg-[#3F3437] px-7 py-4 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#6F3040] focus:outline-none focus:ring-4 focus:ring-[#ead5cf]">
+                        重新進行評估 <span aria-hidden="true">→</span>
+                    </a>
+                </div>
             </footer>
         </div>
     </main>
