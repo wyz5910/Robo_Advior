@@ -58,6 +58,7 @@
 
         <div class="mx-auto max-w-4xl">
             <section class="border-b border-[#E5DDDA] py-14 lg:py-16" aria-labelledby="summary-heading">
+                <h2 id="summary-heading" class="mb-8 text-2xl font-bold tracking-tight text-[#3F3437]">維度指標分析</h2>
                 <div class="grid gap-8 sm:grid-cols-3 sm:gap-6">
                     {% for detail in dimension_details %}
                     <div class="border-t-2 pt-5" style="border-color: {{ detail.color }};">
@@ -80,13 +81,74 @@
                     </div>
                 </div>
             </section>
+            
+            <section class="border-t border-[#E5DDDA] pt-12" aria-labelledby="portfolio-heading">
+                <div class="mb-8">
+                    <span class="text-xs font-bold tracking-widest text-[#C48678] uppercase">OPTIMAL ASSET ALLOCATION</span>
+                    <h2 id="portfolio-heading" class="mt-1 text-3xl font-bold tracking-tight text-[#3F3437] sm:text-4xl">
+                        {{ portfolio.name }}配置建議
+                    </h2>
+                    <p class="mt-2 text-sm text-[#786F70]">運用現代投資組合理論 (MPT) SLSQP 最佳化演算法計算出的最適比例。</p>
+                </div>
 
-            <footer class="flex flex-col gap-5 py-10 text-sm leading-7 text-[#849294] sm:flex-row sm:items-center sm:justify-between">
-                <p>以上分析結果僅供投資規劃參考，實際投資前請審慎評估自身狀況。</p>
-                <a href="/" class="inline-flex items-center justify-center gap-4 rounded-full bg-[#3F3437] px-7 py-4 text-sm font-semibold text-white transition hover:bg-[#6F3040] focus:outline-none focus:ring-4 focus:ring-[#ead5cf]">重新評估 <span aria-hidden="true" class="text-lg">→</span></a>
+                <!-- 預期績效指標卡片 -->
+                <div class="grid gap-4 sm:grid-cols-2 mb-8">
+                    <div class="rounded-2xl border border-[#E5DDDA] bg-white/70 p-6 shadow-sm">
+                        <p class="text-xs font-semibold tracking-wider text-[#849294] uppercase">歷史估算年化報酬率</p>
+                        <p class="mt-2 text-3xl font-bold text-[#6F3040]">
+                            {{ "%.1f"|format(portfolio["return"] * 100) }}%
+                        </p>
+                    </div>
+                    <div class="rounded-2xl border border-[#E5DDDA] bg-white/70 p-6 shadow-sm">
+                        <p class="text-xs font-semibold tracking-wider text-[#849294] uppercase">預估年化波動率（風險）</p>
+                        <p class="mt-2 text-3xl font-bold text-[#3F3437]">
+                            {{ "%.1f"|format(portfolio.vol * 100) }}%
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 資產分配條狀圖 -->
+                <div class="rounded-3xl border border-[#E5DDDA] bg-white/70 p-6 sm:p-8 shadow-sm space-y-6">
+                    <h3 class="text-base font-bold text-[#3F3437] border-b border-[#E5DDDA] pb-4">資產權重配置比率</h3>
+                    
+                    <div class="space-y-5">
+                        {% for ticker, weight in portfolio.weights.items() %}
+                        <div>
+                            <div class="flex justify-between items-center text-sm font-semibold text-[#3F3437] mb-2">
+                                <span class="font-mono bg-[#FAF8F5] px-2.5 py-1 rounded-lg border border-[#E5DDDA] text-xs text-[#263B50]">{{ ticker }}</span>
+                                <span class="text-base">{{ "%.1f"|format(weight * 100) }}%</span>
+                            </div>
+                            <div class="h-2.5 w-full bg-[#EDE9E5] rounded-full overflow-hidden">
+                                <div class="h-full bg-[#C48678] rounded-full transition-all duration-500" style="width: {{ weight * 100 }}%;"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. 效率前緣與最適投資組合視覺化 (MPT Efficient Frontier) -->
+            <section class="border-t border-[#E5DDDA] pt-12" aria-labelledby="frontier-heading">
+                <div class="mb-6">
+                    <h2 id="frontier-heading" class="text-2xl font-bold tracking-tight text-[#3F3437]">現代投資組合效率前緣圖 (Efficient Frontier)</h2>
+                    <p class="text-xs text-[#849294] mt-1">基於歷史數據進行蒙地卡羅模擬（Monte Carlo Simulation）之 4,000 組投資組合夏普比率前緣邊界。</p>
+                </div>
+                
+                <div class="overflow-hidden rounded-3xl border border-[#E5DDDA] bg-white p-4 shadow-sm">
+                    <img src="{{ url_for('static', filename='efficient_frontier.png') }}" alt="投資組合風險與報酬圖" class="w-full h-auto rounded-2xl">
+                </div>
+            </section>
+
+            <!-- 頁尾 -->
+            <footer class="flex flex-col gap-6 border-t border-[#E5DDDA] pt-10 text-sm leading-7 text-[#849294] sm:flex-row sm:items-center sm:justify-between">
+                <p>以上分析結果僅供學術研究與個人投資參考，實際投資前請謹慎評估個人風險承擔能力。</p>
+                <a href="/" class="inline-flex items-center justify-center gap-3 rounded-full bg-[#3F3437] px-8 py-4 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#6F3040] focus:outline-none focus:ring-4 focus:ring-[#ead5cf] shrink-0">
+                    重新進行評估 <span aria-hidden="true">→</span>
+                </a>
             </footer>
         </div>
     </main>
+
 
     <script>
         const dimensions = {{ dimensions | tojson }};
@@ -138,6 +200,8 @@
             }
         });
     </script>
+    <section>
+
 </body>
 
 </html>
