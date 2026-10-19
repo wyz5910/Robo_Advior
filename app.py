@@ -13,15 +13,21 @@ def index():
 
 @app.route("/analyze", methods=["POST"])
 def analyze():
+    result = evaluate_questionnaire(request)
+
+    profile_to_portfolio = {
+        "保守型": "conservative",
+        "穩健型": "moderate",
+        "成長型": "aggressive",
+    }
+
     portfolio_result = mpt()
     portfolios = portfolio_result["portfolios"]
     chart_data = portfolio_result["chart"]
 
     portfolio_key = profile_to_portfolio[result["investor_type"]]
     selected_portfolio = portfolios[portfolio_key]
-    
 
-    
     return render_template(
         "report.html",
         score=result["score"],
@@ -36,4 +42,4 @@ def analyze():
 
 
 if __name__ == "__main__":
-    app.run(debug=FALSE)
+    app.run(debug=False)
