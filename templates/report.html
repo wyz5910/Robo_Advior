@@ -1,268 +1,251 @@
-from math import isfinite
-from flask import abort
+<!DOCTYPE html>
+<html lang="zh-TW">
 
-def number_from_form(request,name):
-    raw_value = request.form.get(name)
-    if raw_value is None or not raw_value.strip():
-        abort(400, description="請填寫所有財務條件")
-    try:
-        value = float(raw_value)
-    except ValueError:
-        abort(400, description="財務金額必須是數字")
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="你的投資性格、行為與財務條件分析報告。">
+    <title>投資分析報告｜ROBO-ADVISOR</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        ::selection {background: #ead5cf;color: #3F3437;}
+        :focus-visible {outline: 3px solid #C48678;outline-offset: 3px;}
+    </style>
+</head>
 
-    if not isfinite(value) or value < 0:
-        abort(400, description=f"{name} 必須是有限的非負數")
-    return value
+<body class="bg-[#FAF8F5] text-[#786F70] antialiased">
+    <a href="#report" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#3F3437] focus:px-5 focus:py-3 focus:text-sm focus:font-semibold focus:text-white">跳至報告內容</a>
 
+    <header class="border-b border-[#E5DDDA] bg-[#FAF8F5]/95 backdrop-blur">
+        <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-5 lg:px-8">
+            <a href="/" class="text-xs font-semibold tracking-[0.18em] text-[#263B50]">ROBO-ADVISOR</a>
+            <p class="hidden text-xs tracking-[0.12em] text-[#9BA1A0] sm:block">你的專屬投資檢視</p>
+        </div>
+    </header>
 
-def contains_unnegated_keyword(text, keyword):
-    negations = ("不會", "不会", "不想", "不再", "不應", "不应", "避免", "不打算", "拒絕", "拒绝", "沒有", "没有", "不")
-    start = 0
-    while True:
-        position = text.find(keyword, start)
-        if position < 0:
-            return False
-        prefix = text[max(0, position - 5):position]
-        if not any(prefix.endswith(negation) for negation in negations):
-            return True
-        start = position + len(keyword)
+    <main id="report" class="mx-auto max-w-6xl px-6 pb-20 lg:px-8 lg:pb-24">
+        <section class="grid gap-10 border-b border-[#E5DDDA] py-16 sm:py-20 lg:grid-cols-[1fr_auto] lg:items-end lg:gap-16">
+            <div class="space-y-7">
+                <p class="text-xs font-bold tracking-[0.24em] text-[#3F3437]">INVESTMENT ANALYSIS</p>
+                <h1 class="max-w-3xl text-5xl font-semibold leading-[1.1] tracking-[0.06em] text-[#3F3437] sm:text-6xl lg:text-7xl">投資分析報告</h1>
+                <p class="max-w-3xl text-base leading-8 tracking-[0.08em] text-[#786F70] sm:text-lg">依照你的投資性格與財務條件整理的評估結果。</p>
+            </div>
+            <div class="border-l-2 border-[#C48678] pl-6 lg:mb-1 lg:min-w-[250px]">
+                <p class="text-xs font-bold tracking-[0.16em] text-[#786F70]">你的投資類型</p>
+                <p class="mt-2 text-4xl font-bold leading-tight tracking-[0.04em] text-[#6F3040] sm:text-5xl">{{type}}</p>
+                {% if type_reason %}
+                <p class="mt-2 max-w-xs text-sm leading-6 text-[#786F70]">{{type_reason}}</p>
+                {% endif %}
+                <div class="mt-5 border-t border-[#E5DDDA] pt-4">
+                    <div class="flex items-baseline justify-between gap-4">
+                        <p class="text-xs font-semibold tracking-[0.12em] text-[#786F70]">綜合評分</p>
+                        <p class="text-2xl font-semibold leading-none tracking-[-0.03em] text-[#3F3437]">{{score}}<span class="ml-1 text-xs font-normal text-[#786F70]">/ 100</span></p>
+                    </div>
+                    <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-[#E5DDDA]" role="progressbar" aria-label="總體評分進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{score}}">
+                        <div class="h-full rounded-full bg-[#C48678]" style="width: {{ score }}%"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
 
+        <div class="mx-auto max-w-4xl">
+            <section class="border-b border-[#E5DDDA] py-14 lg:py-16" aria-labelledby="summary-heading">
+                <h2 id="summary-heading" class="mb-8 text-2xl font-bold tracking-tight text-[#3F3437]">維度指標分析</h2>
+                <div class="grid gap-8 sm:grid-cols-3 sm:gap-6">
+                    {% for detail in dimension_details %}
+                    <div class="border-t-2 pt-5" style="border-color: {{ detail.color }};">
+                        <p class="text-sm font-semibold tracking-[0.04em] text-[#3F3437]">{{ detail.label }}</p>
+                        <p class="mt-3 text-4xl font-semibold leading-none tracking-[-0.04em]" style="color: {{ detail.color }};">{{ detail.score }}<span class="ml-1 text-xs font-normal text-[#9BA1A0]">/ 100</span></p>
+                        <div class="mt-4 h-1.5 rounded-full bg-[#EDE9E5]">
+                            <div class="h-full rounded-full" style="width: {{ detail.score }}%; background-color: {{ detail.color }};"></div>
+                        </div>
+                        <p class="mt-4 text-sm leading-7 text-[#786F70]">{{ detail.explanation }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
 
-def behavior_answer_score(answer, balanced_keywords, impulsive_keywords):
-    text = (answer or "").strip().lower()
-    if not text:
-        return 2.5
+            <section class="border-b border-[#E5DDDA] py-14 lg:py-16" aria-labelledby="radar-heading">
+                <div class="border-t border-[#E5DDDA] pt-8">
+                    <h2 id="radar-heading" class="text-3xl font-bold tracking-[-0.03em] text-[#758B78] sm:text-4xl">三維度能力雷達圖</h2>
+                    <div class="h-[320px] sm:h-[420px]">
+                        <canvas id="investorRadarChart" aria-label="投資評估三維度雷達圖"></canvas>
+                    </div>
+                </div>
+            </section>
+            
+            <section class="border-t border-[#E5DDDA] pt-12" aria-labelledby="portfolio-heading">
+                <div class="mb-8">
+                    <span class="text-xs font-bold tracking-widest text-[#C48678] uppercase">OPTIMAL ASSET ALLOCATION</span>
+                    <h2 id="portfolio-heading" class="mt-1 text-3xl font-bold tracking-tight text-[#3F3437] sm:text-4xl">
+                        {{ portfolio.name }}配置建議
+                    </h2>
+                    <p class="mt-2 text-sm text-[#786F70]">運用現代投資組合理論 (MPT) SLSQP 最佳化演算法計算出的最適比例。</p>
+                </div>
 
-    balanced_hits = min(2, sum(contains_unnegated_keyword(text, keyword) for keyword in balanced_keywords))
-    impulsive_hits = min(2, sum(contains_unnegated_keyword(text, keyword) for keyword in impulsive_keywords))
-    score = 2.5 + 0.75 * balanced_hits - 0.75 * impulsive_hits
-    return round(max(1, min(4, score)), 1)
+                <!-- 預期績效指標卡片 -->
+                <div class="grid gap-4 sm:grid-cols-2 mb-8">
+                    <div class="rounded-2xl border border-[#E5DDDA] bg-white/70 p-6 shadow-sm">
+                        <p class="text-xs font-semibold tracking-wider text-[#849294] uppercase">歷史估算年化報酬率</p>
+                        <p class="mt-2 text-3xl font-bold text-[#6F3040]">
+                            {{ "%.1f"|format(portfolio["return"] * 100) }}%
+                        </p>
+                    </div>
+                    <div class="rounded-2xl border border-[#E5DDDA] bg-white/70 p-6 shadow-sm">
+                        <p class="text-xs font-semibold tracking-wider text-[#849294] uppercase">預估年化波動率（風險）</p>
+                        <p class="mt-2 text-3xl font-bold text-[#3F3437]">
+                            {{ "%.1f"|format(portfolio.vol * 100) }}%
+                        </p>
+                    </div>
+                </div>
 
+                <!-- 資產分配條狀圖 -->
+                <div class="rounded-3xl border border-[#E5DDDA] bg-white/70 p-6 sm:p-8 shadow-sm space-y-6">
+                    <h3 class="text-base font-bold text-[#3F3437] border-b border-[#E5DDDA] pb-4">資產權重配置比率</h3>
+                    
+                    <div class="space-y-5">
+                        {% for ticker, weight in portfolio.weights.items() %}
+                        <div>
+                            <div class="flex justify-between items-center text-sm font-semibold text-[#3F3437] mb-2">
+                                <span class="font-mono bg-[#FAF8F5] px-2.5 py-1 rounded-lg border border-[#E5DDDA] text-xs text-[#263B50]">{{ ticker }}</span>
+                                <span class="text-base">{{ "%.1f"|format(weight * 100) }}%</span>
+                            </div>
+                            <div class="h-2.5 w-full bg-[#EDE9E5] rounded-full overflow-hidden">
+                                <div class="h-full bg-[#C48678] rounded-full transition-all duration-500" style="width: {{ weight * 100 }}%;"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
 
-def behavior_explanation(score):
-    if score >= 70:
-        return "你傾向以長期計畫和紀律面對波動，較不容易因短期消息頻繁改變策略。"
-    if score >= 40:
-        return "你大致能保持觀察，但遇到較大波動時，仍需要明確的投入與停利停損規則。"
-    return "你對波動較敏感，建議先建立緊急預備金與分散配置，再逐步提高風險資產比例。"
+            <!-- 5. 效率前緣與最適投資組合視覺化 (MPT Efficient Frontier) -->
+            <section class="border-t border-[#E5DDDA] pt-12" aria-labelledby="frontier-heading">
+                <div class="mb-6">
+                    <h2 id="frontier-heading" class="text-2xl font-bold tracking-tight text-[#3F3437]">現代投資組合效率前緣圖 (Efficient Frontier)</h2>
+                    <p class="text-xs text-[#849294] mt-1">基於歷史數據進行蒙地卡羅模擬（Monte Carlo Simulation）之 4,000 組投資組合夏普比率前緣邊界。</p>
+                </div>
+                
+                <div class="h-[420px] rounded-3xl border border-[#E5DDDA] bg-white p-4">
+                    <canvas id="frontierChart" aria-label="投資組合風險與報酬圖"></canvas>
+                </div>
+            </section>
 
-
-
-def evaluate_questionnaire(request):
-    allowed_answers = {
-        "tr_1": {1, 2, 4, 5},
-        "tr_2": {1, 2, 3, 4},
-        "tr_3": {1, 2, 3, 4},
-        "tr_4": {1, 2, 3, 4},
-        "tr_5": {1, 2, 3, 4},
-    }
-    tr_values = []
-    for field, allowed_values in allowed_answers.items():
-        try:
-            value = int(request.form.get(field, ""))
-        except ValueError:
-            abort(400, description="請完成所有風險評估選項")
-        if value not in allowed_values:
-            abort(400, description="風險評估選項格式不正確")
-        tr_values.append(value)
-
-    tr_score = sum(tr_values)
-    traditional_score = round((tr_score-5) / (21-5) * 100)
-
-    behavior_answers = [
-        (request.form.get("be_1") or "").strip(),
-        (request.form.get("be_2") or "").strip(),
-        (request.form.get("be_3") or "").strip()
-    ]
-    if any(not answer for answer in behavior_answers):
-        abort(400, description="請完成所有行為評估回答")
-    if any(len(answer) > 1000 for answer in behavior_answers):
-        abort(400, description="每段行為評估回答最多 1000 字")
-    behavior_questions = [
-        {
-            "label": "市場下跌時的反應",
-            "balanced": ["逢低加碼", "長期持有", "繼續持有", "定期定額", "觀望", "不恐慌", "冷靜", "按計畫", "依計畫", "分批"],
-            "impulsive": ["恐慌賣", "全部賣出", "清倉", "割肉", "立刻賣出"],
-        },
-        {
-            "label": "面對市場波動的感受",
-            "balanced": ["冷靜", "理性", "觀察", "平常心", "有信心", "長期", "按計畫"],
-            "impulsive": ["焦慮", "不安", "恐慌", "害怕", "失眠", "緊張", "後悔"],
-        },
-        {
-            "label": "面對他人高報酬時的選擇",
-            "balanced": ["不追高", "不會追高", "不跟風", "不會跟風", "不會改變策略", "維持原有策略", "堅持原有", "原有計畫", "分散", "不比較", "紀律", "定期定額"],
-            "impulsive": ["追高", "改變原有策略", "全部投入", "借錢", "跟風", "羨慕", "馬上買"],
-        },
-    ]
-    behavior_details = []
-    raw_behavior_scores = []
-    for answer, question in zip(behavior_answers, behavior_questions):
-        raw_score = behavior_answer_score(answer, question["balanced"], question["impulsive"])
-        raw_behavior_scores.append(raw_score)
-        if raw_score >= 3.25:
-            answer_explanation = "回答呈現較穩定、重視計畫的反應。"
-        elif raw_score <= 1.75:
-            answer_explanation = "回答顯示面對波動時，可能較容易受到情緒或短期消息影響。"
-        else:
-            answer_explanation = "回答中有穩定與情緒反應並存的訊號，建議搭配明確的投資規則。"
-        behavior_details.append({
-            "label": question["label"],
-            "score": raw_score,
-            "explanation": answer_explanation,
-        })
-
-    behavior_score = round(((sum(raw_behavior_scores) / len(raw_behavior_scores)) - 1) / 3 * 100)
-    behavior_summary = behavior_explanation(behavior_score)
-
-    income = number_from_form(request,"ca_1")
-    expenses = number_from_form(request,"ca_2")
-    emergency = number_from_form(request,"ca_3")
-    investment = number_from_form(request,"ca_4")
-    future_expenses = number_from_form(request,"ca_5")
-    debt = number_from_form(request,"ca_6")
-    total_debt = number_from_form(request,"ca_7")
-
-    monthly_surplus = income - expenses - debt
-    annual_surplus = max(monthly_surplus, 0) * 12
-    monthly_need = expenses + debt
-
-
-    income_score = 0
-    if income > 0:
-        surplus_rate = monthly_surplus / income
-        if surplus_rate >= 0.3:
-            income_score = 20
-        elif surplus_rate >= 0.15:
-            income_score = 15
-        elif surplus_rate > 0:
-            income_score = 10
-        else:
-            income_score = 0
-
-    # 2. 緊急預備金充裕度（幾個月的生活開銷，佔 20 分）
-    emergency_months = emergency / monthly_need if monthly_need > 0 else 0
-    if emergency_months >= 6:
-        emergency_score = 20
-    elif emergency_months >= 3:
-        emergency_score = 15
-    elif emergency_months >= 1:
-        emergency_score = 10
-    else:
-        emergency_score = 0
-
-    # 3. 投資金額配置合理性（佔年結餘比例，佔 20 分）
-    investment_score = 0
-    if income > 0 and annual_surplus > 0:
-        inv_ratio = investment / annual_surplus
-        if inv_ratio == 0:
-            investment_score = 0
-        elif 0 < inv_ratio <= 1.0:
-            investment_score = 20
-        elif inv_ratio <= 1.5:
-            investment_score = 12
-        else:
-            investment_score = 5  # 投資超過年結餘，可能過度槓桿
-
-    # 4. 未來大額支出準備（佔安全資金比例，佔 20 分）
-    future_score = 0
-    if future_expenses <= 0:
-        future_score = 20
-    elif future_expenses <= emergency + annual_surplus:
-        future_score = 20
-    elif future_expenses <= (emergency + annual_surplus) * 2:
-        future_score = 10
-    else:
-        future_score = 0
-
-    # 5. 負債健康度（總負債佔年收入比例，佔 20 分）
-    debt_score = 0
-    if income > 0:
-        debt_ratio = total_debt / (income * 12)
-        if debt_ratio == 0:
-            debt_score = 20
-        elif debt_ratio <= 0.5:
-            debt_score = 15
-        elif debt_ratio <= 1.0:
-            debt_score = 10
-        else:
-            debt_score = 0
-
-    financial_score = income_score + emergency_score + investment_score + future_score + debt_score
+            <!-- 頁尾 -->
+            <footer class="flex flex-col gap-6 border-t border-[#E5DDDA] pt-10 text-sm leading-7 text-[#849294] sm:flex-row sm:items-center sm:justify-between">
+                <p>以上分析結果僅供學術研究與個人投資參考，實際投資前請謹慎評估個人風險承擔能力。</p>
+                <a href="/" class="inline-flex items-center justify-center gap-3 rounded-full bg-[#3F3437] px-8 py-4 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-[#6F3040] focus:outline-none focus:ring-4 focus:ring-[#ead5cf] shrink-0">
+                    重新進行評估 <span aria-hidden="true">→</span>
+                </a>
+            </footer>
+        </div>
+    </main>
 
 
+    <script>
+        const dimensions = {{ dimensions | tojson }};
 
-    if traditional_score < 40:
-        traditional_summary = "你的答案較重視本金穩定，面對市場波動時應優先保留安全緩衝。"
-    elif traditional_score < 70:
-        traditional_summary = "你能接受部分市場波動，適合在穩定與長期成長之間取得平衡。"
-    else:
-        traditional_summary = "你對市場波動的接受度較高，但仍應透過分散配置控制集中風險。"
+        new Chart(document.getElementById("investorRadarChart"), {
+            type: "radar",
+            data: {
+                labels: ["傳統風險", "行為情緒", "財務條件"],
+                datasets: [{
+                    label: "評估分數",
+                    data: dimensions,
+                    backgroundColor: "rgba(196, 134, 120, 0.22)",
+                    borderColor: "#6F3040",
+                    pointBackgroundColor: "#6F3040",
+                    pointBorderColor: "#FAF8F5",
+                    pointHoverBackgroundColor: "#FAF8F5",
+                    pointHoverBorderColor: "#6F3040",
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    r: {
+                        min: 0,
+                        max: 100,
+                        ticks: {
+                            stepSize: 20,
+                            color: "#9BA1A0",
+                            backdropColor: "transparent"
+                        },
+                        grid: { color: "#E5DDDA" },
+                        angleLines: { color: "#E5DDDA" },
+                        pointLabels: {
+                            color: "#3F3437",
+                            font: { size: 13, weight: "600" }
+                        }
+                    }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => " " + context.raw + " 分"
+                        }
+                    }
+                }
+            }
+        });
+                const frontier = {{ chart_data | tojson }};
 
-    if financial_score < 40:
-        financial_summary = "目前現金流、預備金或負債條件仍需要加強，建議先把財務底盤穩定下來。"
-    elif financial_score < 80:
-        financial_summary = "財務基礎已有一定程度，但投入速度仍應配合現金流與近期資金需求。"
-    else:
-        financial_summary = "目前財務條件相對完整，具備持續投資與承受短期波動的基礎。"
+        new Chart(document.getElementById("frontierChart"), {
+            type: "scatter",
+            data: {
+                datasets: [
+                    {
+                        label: "隨機模擬組合",
+                        data: frontier.simulated,
+                        backgroundColor: "rgba(120, 180, 150, 0.35)",
+                        pointRadius: 2,
+                    },
+                    {
+                        label: "最低變異數",
+                        data: [frontier.mvp],
+                        backgroundColor: "#16803C",
+                        pointRadius: 7,
+                    },
+                    {
+                        label: "最大夏普",
+                        data: [frontier.max_sharpe],
+                        backgroundColor: "#E8B900",
+                        pointRadius: 7,
+                    },
+                    {
+                        label: "高目標報酬",
+                        data: [frontier.aggressive],
+                        backgroundColor: "#E53935",
+                        pointRadius: 7,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        type: "linear",
+                        title: { display: true, text: "年化波動率" },
+                        ticks: {
+                            callback: value => `${(value * 100).toFixed(0)}%`,
+                        },
+                    },
+                    y: {
+                        title: { display: true, text: "年化預期報酬" },
+                        ticks: {
+                            callback: value => `${(value * 100).toFixed(0)}%`,
+                        },
+                    },
+                },
+            },
+        });
+    </script>
 
+</body>
 
-    score = round(traditional_score * 0.35 + behavior_score * 0.20 + financial_score * 0.45)
-
-    def score_band(score):
-        if score < 35:
-            return 0  # 保守
-        if score <= 65:
-            return 1  # 穩健
-        return 2      # 成長
-
-    risk_tolerance_score = round(
-       traditional_score * 0.7 + behavior_score * 0.3
-    )
-
-    tolerance_level = score_band(risk_tolerance_score)
-    capacity_level = score_band(financial_score)
-
-    # 取較保守的限制
-    final_level = min(tolerance_level, capacity_level)
-
-    investor_types = ["保守型", "穩健型", "成長型"]
-    investor_type = investor_types[final_level]
-
-    if tolerance_level < capacity_level:
-       type_reason = "你的風險偏好較高，但目前財務條件限制了可承受風險。"
-    elif capacity_level < tolerance_level:
-        type_reason = "目前財務條件較適合採取保守一點的配置。"
-    else:
-        type_reason = "你的風險偏好與目前財務條件大致相符。"
-
-    dimension_details = [
-        {
-            "label": "傳統風險",
-            "score": traditional_score,
-            "color": "#C48678",
-            "explanation": traditional_summary,
-        },
-        {
-            "label": "行為與情緒",
-            "score": behavior_score,
-            "color": "#9BAE91",
-            "explanation": behavior_summary,
-        },
-        {
-            "label": "財務條件",
-            "score": financial_score,
-            "color": "#8C7851",
-            "explanation": financial_summary,
-        },
-    ]
-
-
-    return {
-        "score": score,
-        "investor_type": investor_type,
-        "type_reason": type_reason,
-        "dimensions": [traditional_score, behavior_score, financial_score],
-        "dimension_details": dimension_details,
-        "behavior_details": behavior_details
-    }
+</html>
