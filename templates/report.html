@@ -14,7 +14,7 @@
   
         @media print {
             body {
-                background-color: #ffffff !important;
+                background-color:#ffffff !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
             }
@@ -28,6 +28,7 @@
                 padding: 0 !important;
                 max-width: 100% !important;
             }
+        }
     </style>
 </head>
 
@@ -92,25 +93,47 @@
                 </div>
             </section>
             
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="behavior-summary-heading">
+                <h2 id="behavior-summary-heading" class="mb-6 text-2xl font-bold tracking-tight text-[#3F3437]">
+                    行為反應摘要
+                </h2>
+
+                <div class="space-y-5">
+                    {% for detail in behavior_details %}
+                    <div class="border-t border-[#E5DDDA] pt-4">
+                        <p class="text-sm font-semibold text-[#3F3437]">
+                            {{ detail.label }}
+                        </p>
+                        <p class="mt-2 text-sm leading-7 text-[#786F70]">
+                            {{ detail.explanation }}
+                        </p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+
             <section class="border-t border-[#E5DDDA] pt-12" aria-labelledby="portfolio-heading">
                 <div class="mb-8">
-                    <span class="text-xs font-bold tracking-widest text-[#C48678] uppercase">OPTIMAL ASSET ALLOCATION</span>
+                    <span class="text-xs font-bold tracking-widest text-[#C48678] uppercase">配置參考</span>
                     <h2 id="portfolio-heading" class="mt-1 text-3xl font-bold tracking-tight text-[#3F3437] sm:text-4xl">
                         {{ portfolio.name }}配置建議
                     </h2>
-                    <p class="mt-2 text-sm text-[#786F70]">運用現代投資組合理論 (MPT) SLSQP 最佳化演算法計算出的最適比例。</p>
+                    <p class="mt-2 text-sm text-[#786F70]">根據歷史資料估算的參考配置</p>
                 </div>
+                <p class="mt-2 text-xs text-[#9BA1A0]">
+                    行情資料截至 {{ data_as_of }}
+                </p>
 
                 <!-- 預期績效指標卡片 -->
                 <div class="grid gap-4 sm:grid-cols-2 mb-8">
                     <div class="rounded-2xl border border-[#E5DDDA] bg-white/70 p-6 shadow-sm">
-                        <p class="text-xs font-semibold tracking-wider text-[#849294] uppercase">歷史估算年化報酬率</p>
+                        <p class="text-xs font-semibold tracking-wider text-[#849294] uppercase">歷史年化報酬</p>
                         <p class="mt-2 text-3xl font-bold text-[#6F3040]">
                             {{ "%.1f"|format(portfolio["return"] * 100) }}%
                         </p>
                     </div>
                     <div class="rounded-2xl border border-[#E5DDDA] bg-white/70 p-6 shadow-sm">
-                        <p class="text-xs font-semibold tracking-wider text-[#849294] uppercase">預估年化波動率（風險）</p>
+                        <p class="text-xs font-semibold tracking-wider text-[#849294] uppercase">歷史波動度</p>
                         <p class="mt-2 text-3xl font-bold text-[#3F3437]">
                             {{ "%.1f"|format(portfolio.vol * 100) }}%
                         </p>
@@ -140,8 +163,8 @@
             <!-- 5. 效率前緣與最適投資組合視覺化 (MPT Efficient Frontier) -->
             <section class="border-t border-[#E5DDDA] pt-12" aria-labelledby="frontier-heading">
                 <div class="mb-6">
-                    <h2 id="frontier-heading" class="text-2xl font-bold tracking-tight text-[#3F3437]">現代投資組合效率前緣圖 (Efficient Frontier)</h2>
-                    <p class="text-xs text-[#849294] mt-1">基於歷史數據進行蒙地卡羅模擬（Monte Carlo Simulation）之 4,000 組投資組合夏普比率前緣邊界。</p>
+                    <h2 id="frontier-heading" class="text-2xl font-bold tracking-tight text-[#3F3437]">風險與報酬分布</h2>
+                    <p class="text-xs text-[#849294] mt-1">根據歷史資料估算的投資組合分布</p>
                 </div>
                 
                 <div class="h-[420px] rounded-3xl border border-[#E5DDDA] bg-white p-4">
