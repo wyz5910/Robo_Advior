@@ -261,7 +261,7 @@ def evaluate_questionnaire(request):
         "type_reason": type_reason,
         "dimensions": [traditional_score, behavior_score, financial_score],
         "dimension_details": dimension_details,
-        "behavior_details": behavior_details
+        "behavior_details": behavior_details,
         "risk_class": risk_class,
         "capacity_score": capacity_score,
         "tolerance_score": tolerance_score,
