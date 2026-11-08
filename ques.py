@@ -50,7 +50,7 @@ def behavior_explanation(score):
 
 def evaluate_questionnaire(request):
     allowed_answers = {
-        "tr_1": {1, 2, 4, 5},
+        "tr_1": {1, 2, 3,4, 5},
         "tr_2": {1, 2, 3, 4},
         "tr_3": {1, 2, 3, 4},
         "tr_4": {1, 2, 3, 4},
@@ -207,34 +207,31 @@ def evaluate_questionnaire(request):
         financial_summary = "目前財務條件相對完整，具備持續投資與承受短期波動的基礎。"
 
 
-    score = round(traditional_score * 0.35 + behavior_score * 0.20 + financial_score * 0.45)
+    capacity_score = financial_score
 
-    def score_band(score):
-        if score < 35:
-            return 0  # 保守
-        if score <= 65:
-            return 1  # 穩健
-        return 2      # 成長
-
-    risk_tolerance_score = round(
-       traditional_score * 0.7 + behavior_score * 0.3
+    tolerance_score = round(
+        traditional_score * 0.7 + behavior_score * 0.3
     )
 
-    tolerance_level = score_band(risk_tolerance_score)
-    capacity_level = score_band(financial_score)
+    score = round(
+        capacity_score * 0.5 + tolerance_score * 0.5
+    )
 
-    # 取較保守的限制
-    final_level = min(tolerance_level, capacity_level)
+    risk_class = min(5, max(1, score // 20 + 1))
 
-    investor_types = ["保守型", "穩健型", "成長型"]
-    investor_type = investor_types[final_level]
-
-    if tolerance_level < capacity_level:
-       type_reason = "你的風險偏好較高，但目前財務條件限制了可承受風險。"
-    elif capacity_level < tolerance_level:
-        type_reason = "目前財務條件較適合採取保守一點的配置。"
+    if risk_class <= 2:
+        investor_type = "保守型"
+    elif risk_class == 3:
+        investor_type = "穩健型"
     else:
-        type_reason = "你的風險偏好與目前財務條件大致相符。"
+        investor_type = "成長型"
+
+    if tolerance_score < capacity_score:
+        type_reason = "你的風險意願較保守，目前財務條件可以承受更多波動。"
+    elif capacity_score < tolerance_score:
+        type_reason = "你的風險意願較高，但目前財務條件限制了可承受的風險。"
+    else:
+        type_reason = "你的風險意願與財務承受能力大致相符。"
 
     dimension_details = [
         {
@@ -265,4 +262,7 @@ def evaluate_questionnaire(request):
         "dimensions": [traditional_score, behavior_score, financial_score],
         "dimension_details": dimension_details,
         "behavior_details": behavior_details
+        "risk_class": risk_class,
+        "capacity_score": capacity_score,
+        "tolerance_score": tolerance_score,
     }
