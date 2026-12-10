@@ -67,9 +67,10 @@
             </div>
                 <div class="mt-5 border-t border-[#E5DDDA] pt-4">
                     <div class="flex items-baseline justify-between gap-4">
-                        <p class="text-xs font-semibold tracking-[0.12em] text-[#786F70]">綜合評分</p>
+                        <p class="text-xs font-semibold tracking-[0.12em] text-[#786F70]">問卷分數（非報酬率）</p>
                         <p class="text-2xl font-semibold leading-none tracking-[-0.03em] text-[#3F3437]">{{score}}<span class="ml-1 text-xs font-normal text-[#786F70]">/ 100</span></p>
                     </div>
+                    <p class="mt-2 text-xs leading-5 text-[#786F70]">分數用於評估風險；若財務條件需要留意，類型可能調整為保守型。</p>
                     <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-[#E5DDDA]" role="progressbar" aria-label="總體評分進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{score}}">
                         <div class="h-full rounded-full bg-[#C48678]" style="width: {{ score }}%"></div>
                     </div>
@@ -82,7 +83,7 @@
             <div class="mt-8 rounded-2xl border border-[#D8B482] bg-[#FFF5E8] p-5 text-sm leading-7 text-[#674B2C]" role="alert">
                 <p class="font-semibold">行情資料可能過舊</p>
                 <p>最新資料為 {{ data_as_of }}，距今 {{ data_age_days }} 個日曆天，超過 {{ max_data_age_days }} 天的提醒門檻。配置與報酬估計可能無法反映近期市場狀況。</p>
-                <p>請檢查 GitHub 自動更新是否成功，以及網站是否已同步最新資料，再重新產生報告。</p>
+                <p>建議暫緩依這份配置做決定，並請網站管理者檢查資料更新。</p>
             </div>
             {% elif data_age_days < 0 %}
             <div class="mt-8 rounded-2xl border border-[#D8B482] bg-[#FFF5E8] p-5 text-sm leading-7 text-[#674B2C]" role="alert">
@@ -90,6 +91,88 @@
                 <p>最新資料日期 {{ data_as_of }} 晚於系統目前日期。請檢查行情資料及伺服器日期設定。</p>
             </div>
             {% endif %}
+            <section class="border-b border-[#E5DDDA] py-10" aria-labelledby="next-steps-heading">
+                <h2 id="next-steps-heading" class="text-2xl font-bold text-[#3F3437]">先看這裡：接下來可以做什麼</h2>
+                {% if financial_warnings %}
+                <p class="mt-4 text-sm leading-7 text-[#786F70]">你的財務資料有以下需要先確認的地方。以下配置是參考，建議先處理這些項目，再決定是否投入：</p>
+                <ul class="mt-2 list-disc space-y-1 pl-6 text-sm leading-7 text-[#786F70]">
+                    {% for warning in financial_warnings %}<li>{{ warning }}</li>{% endfor %}
+                </ul>
+                {% if monthly_need > 0 and emergency_gap > 0 %}
+                <p class="mt-3 text-sm leading-7 text-[#786F70]">以三個月必要支出為初步目標，預備金尚差約 {{ "{:,.0f}".format(emergency_gap) }} 元；所需金額仍應依個人狀況調整。</p>
+                {% endif %}
+                {% else %}
+                <p class="mt-4 text-sm leading-7 text-[#786F70]">依問卷結果，以下提供 {{ type }}配置作為參考。投入前請確認近期用錢需求，並留意投資金額可能下跌。</p>
+                {% endif %}
+            </section>
+            <section class="border-t border-[#E5DDDA] pt-12" aria-labelledby="portfolio-heading">
+                <div class="mb-8">
+                    <span class="text-xs font-bold tracking-widest text-[#C48678] uppercase">配置參考</span>
+                    <h2 id="portfolio-heading" class="mt-1 text-3xl font-bold tracking-tight text-[#3F3437] sm:text-4xl">
+                        {{ portfolio.name }}配置建議
+                    </h2>
+                    <p class="mt-2 text-sm text-[#786F70]">依問卷類型，使用歷史行情及模型假設估算的參考配置。</p>
+                    <p class="mt-3 text-sm leading-7 text-[#786F70]">{{ portfolio_reason }}</p>
+                    {% if concentrated %}
+                    <p class="mt-2 text-sm leading-7 text-[#6F3040]">這份配置有一項資產占比達 50% 或以上，可能受到該資產表現較大影響。</p>
+                    {% endif %}
+                    {% if investment_amount > 0 %}
+                    <p class="mt-2 text-sm leading-7 text-[#786F70]">以下金額按你填寫的投入金額 {{ "{:,.2f}".format(investment_amount) }} 元，乘以模型配置比例估算。</p>
+                    <p class="mt-1 text-xs leading-6 text-[#849294]">金額僅供參考，未計入整股或零股交易限制、費用及稅金；四捨五入後合計可能略有差異。</p>
+                    {% else %}
+                    <p class="mt-2 text-sm leading-7 text-[#786F70]">你填寫的投入金額為 0 元，因此只顯示比例。</p>
+                    {% endif %}
+                </div>
+                <p class="mt-2 text-xs text-[#9BA1A0]">
+                    行情資料截至 {{ data_as_of }}
+                </p>
+
+                <!-- 預期績效指標卡片 -->
+                <div class="grid gap-4 sm:grid-cols-2 mb-8">
+                    <div class="rounded-2xl border border-[#E5DDDA] bg-white/70 p-6 shadow-sm">
+                        <p class="text-xs font-semibold tracking-wider text-[#849294]">模型估計的年報酬</p>
+                        <p class="mt-2 text-3xl font-bold text-[#6F3040]">
+                            {{ "%.1f"|format(portfolio["return"] * 100) }}%
+                        </p>
+                        <p class="mt-2 text-xs leading-6 text-[#786F70]">這是模型估計，實際報酬可能更高、更低或為負，並非保證。</p>
+                    </div>
+                    <div class="rounded-2xl border border-[#E5DDDA] bg-white/70 p-6 shadow-sm">
+                        <p class="text-xs font-semibold tracking-wider text-[#849294]">過去報酬波動程度（年化）</p>
+                        <p class="mt-2 text-3xl font-bold text-[#3F3437]">
+                            {{ "%.1f"|format(portfolio.vol * 100) }}%
+                        </p>
+                        <p class="mt-2 text-xs leading-6 text-[#786F70]">數字越高，過去的報酬起伏通常越大；這不是最大損失，未來可能不同。</p>
+                    </div>
+                </div>
+
+                <!-- 資產分配條狀圖 -->
+                <div class="rounded-3xl border border-[#E5DDDA] bg-white/70 p-6 sm:p-8 shadow-sm space-y-6">
+                    <h3 class="text-base font-bold text-[#3F3437] border-b border-[#E5DDDA] pb-4">各資產參考比例</h3>
+                    
+                    <div class="space-y-5">
+                        {% for ticker, weight in portfolio.weights.items() %}
+                        <div>
+                            <div class="flex justify-between items-center text-sm font-semibold text-[#3F3437] mb-2">
+                                <span class="font-mono bg-[#FAF8F5] px-2.5 py-1 rounded-lg border border-[#E5DDDA] text-xs text-[#263B50]">{{ ticker }}</span>
+                                <span class="text-right">
+                                    <span class="text-base">{{ "%.1f"|format(weight * 100) }}%</span>
+                                    {% if investment_amount > 0 %}
+                                    <span class="block text-xs font-normal text-[#786F70]">約 {{ "{:,.2f}".format(investment_amount * weight) }} 元</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                            <div class="h-2.5 w-full bg-[#EDE9E5] rounded-full overflow-hidden">
+                                <div class="h-full bg-[#C48678] rounded-full transition-all duration-500" style="width: {{ weight * 100 }}%;"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </section>
+
+            <details class="border-t border-[#E5DDDA] py-10" id="model-details">
+                <summary class="cursor-pointer text-xl font-bold text-[#3F3437]">查看問卷分析與模型細節</summary>
+                <p class="mt-2 text-sm leading-7 text-[#786F70]">這裡保留問卷評分、模型假設和圖表，供想進一步了解的你查看。</p>
             <section class="border-b border-[#E5DDDA] py-14 lg:py-16" aria-labelledby="summary-heading">
                 <h2 id="summary-heading" class="mb-8 text-2xl font-bold tracking-tight text-[#3F3437]">維度指標分析</h2>
                 <div class="grid gap-8 sm:grid-cols-3 sm:gap-6">
@@ -224,66 +307,6 @@
                 </div>
             </section>
 
-            <section class="border-t border-[#E5DDDA] pt-12" aria-labelledby="portfolio-heading">
-                <div class="mb-8">
-                    <span class="text-xs font-bold tracking-widest text-[#C48678] uppercase">配置參考</span>
-                    <h2 id="portfolio-heading" class="mt-1 text-3xl font-bold tracking-tight text-[#3F3437] sm:text-4xl">
-                        {{ portfolio.name }}配置建議
-                    </h2>
-                    <p class="mt-2 text-sm text-[#786F70]">以 Black–Litterman 後驗報酬與歷史共變異數估算的參考配置</p>
-                    <p class="mt-3 text-sm leading-7 text-[#786F70]">{{ portfolio_reason }}</p>
-                    {% if investment_amount > 0 %}
-                    <p class="mt-2 text-sm leading-7 text-[#786F70]">以下金額按你填寫的投入金額 {{ "{:,.2f}".format(investment_amount) }} 元，乘以模型配置比例估算。</p>
-                    <p class="mt-1 text-xs leading-6 text-[#849294]">金額僅供參考，未計入整股或零股交易限制、費用及稅金；四捨五入後合計可能略有差異。</p>
-                    {% else %}
-                    <p class="mt-2 text-sm leading-7 text-[#786F70]">你填寫的投入金額為 0 元，因此只顯示比例。</p>
-                    {% endif %}
-                </div>
-                <p class="mt-2 text-xs text-[#9BA1A0]">
-                    行情資料截至 {{ data_as_of }}
-                </p>
-
-                <!-- 預期績效指標卡片 -->
-                <div class="grid gap-4 sm:grid-cols-2 mb-8">
-                    <div class="rounded-2xl border border-[#E5DDDA] bg-white/70 p-6 shadow-sm">
-                        <p class="text-xs font-semibold tracking-wider text-[#849294] uppercase">BL 年化預期報酬</p>
-                        <p class="mt-2 text-3xl font-bold text-[#6F3040]">
-                            {{ "%.1f"|format(portfolio["return"] * 100) }}%
-                        </p>
-                    </div>
-                    <div class="rounded-2xl border border-[#E5DDDA] bg-white/70 p-6 shadow-sm">
-                        <p class="text-xs font-semibold tracking-wider text-[#849294] uppercase">歷史波動度</p>
-                        <p class="mt-2 text-3xl font-bold text-[#3F3437]">
-                            {{ "%.1f"|format(portfolio.vol * 100) }}%
-                        </p>
-                    </div>
-                </div>
-
-                <!-- 資產分配條狀圖 -->
-                <div class="rounded-3xl border border-[#E5DDDA] bg-white/70 p-6 sm:p-8 shadow-sm space-y-6">
-                    <h3 class="text-base font-bold text-[#3F3437] border-b border-[#E5DDDA] pb-4">資產權重配置比率</h3>
-                    
-                    <div class="space-y-5">
-                        {% for ticker, weight in portfolio.weights.items() %}
-                        <div>
-                            <div class="flex justify-between items-center text-sm font-semibold text-[#3F3437] mb-2">
-                                <span class="font-mono bg-[#FAF8F5] px-2.5 py-1 rounded-lg border border-[#E5DDDA] text-xs text-[#263B50]">{{ ticker }}</span>
-                                <span class="text-right">
-                                    <span class="text-base">{{ "%.1f"|format(weight * 100) }}%</span>
-                                    {% if investment_amount > 0 %}
-                                    <span class="block text-xs font-normal text-[#786F70]">約 {{ "{:,.2f}".format(investment_amount * weight) }} 元</span>
-                                    {% endif %}
-                                </span>
-                            </div>
-                            <div class="h-2.5 w-full bg-[#EDE9E5] rounded-full overflow-hidden">
-                                <div class="h-full bg-[#C48678] rounded-full transition-all duration-500" style="width: {{ weight * 100 }}%;"></div>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-            </section>
-
             <!-- 5. 效率前緣與最適投資組合視覺化 (MPT Efficient Frontier) -->
             <section class="border-t border-[#E5DDDA] pt-12" aria-labelledby="frontier-heading">
                 <div class="mb-6">
@@ -295,6 +318,8 @@
                     <canvas id="frontierChart" aria-label="投資組合風險與報酬圖"></canvas>
                 </div>
             </section>
+
+            </details>
 
             <!-- 頁尾 -->
 
@@ -316,7 +341,7 @@
     <script>
         const dimensions = {{ dimensions | tojson }};
 
-        new Chart(document.getElementById("investorRadarChart"), {
+        const radarChart = new Chart(document.getElementById("investorRadarChart"), {
             type: "radar",
             data: {
                 labels: ["傳統風險", "行為情緒", "財務條件"],
@@ -364,7 +389,7 @@
         });
                 const frontier = {{ chart_data | tojson }};
 
-        new Chart(document.getElementById("frontierChart"), {
+        const frontierChart = new Chart(document.getElementById("frontierChart"), {
             type: "scatter",
             data: {
                 datasets: [
@@ -419,6 +444,13 @@
                     },
                 },
             },
+        });
+
+        document.getElementById("model-details").addEventListener("toggle", (event) => {
+            if (event.currentTarget.open) {
+                radarChart.resize();
+                frontierChart.resize();
+            }
         });
     </script>
 
