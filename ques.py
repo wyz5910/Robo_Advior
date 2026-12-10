@@ -1,4 +1,5 @@
 from math import isfinite
+import re
 from flask import abort
 
 def number_from_form(request,name):
@@ -16,27 +17,36 @@ def number_from_form(request,name):
 
 
 def contains_unnegated_keyword(text, keyword):
-    negations = ("不會", "不会", "不想", "不再", "不應", "不应", "避免", "不打算", "拒絕", "拒绝", "沒有", "没有", "不")
-    start = 0
-    while True:
-        position = text.find(keyword, start)
-        if position < 0:
-            return False
-        prefix = text[max(0, position - 5):position]
-        if not any(prefix.endswith(negation) for negation in negations):
-            return True
-        start = position + len(keyword)
+    negations = (
+        "不會", "不会", "不想", "不再", "不應", "不应", "避免", "不打算",
+        "拒絕", "拒绝", "沒有", "没有", "不",
+    )
+    clauses = re.split(r"[，。！？；、,.!?;\n]|但是|然而|可是|不過|但", text)
+    for clause in clauses:
+        start = 0
+        while True:
+            position = clause.find(keyword, start)
+            if position == -1:
+                break
+            prefix = clause[max(0, position - 8):position]
+            if not any(negation in prefix for negation in negations):
+                return True
+            start = position + len(keyword)
+    return False
 
 
 def behavior_answer_score(answer, balanced_keywords, impulsive_keywords):
     text = (answer or "").strip().lower()
-    if not text:
-        return 2.5
-
-    balanced_hits = min(2, sum(contains_unnegated_keyword(text, keyword) for keyword in balanced_keywords))
-    impulsive_hits = min(2, sum(contains_unnegated_keyword(text, keyword) for keyword in impulsive_keywords))
+    balanced_matches = [
+        word for word in balanced_keywords if contains_unnegated_keyword(text, word)
+    ]
+    impulsive_matches = [
+        word for word in impulsive_keywords if contains_unnegated_keyword(text, word)
+    ]
+    balanced_hits = min(2, len(balanced_matches))
+    impulsive_hits = min(2, len(impulsive_matches))
     score = 2.5 + 0.75 * balanced_hits - 0.75 * impulsive_hits
-    return round(max(1, min(4, score)), 1)
+    return round(max(1, min(4, score)), 1), balanced_matches, impulsive_matches
 
 
 def behavior_explanation(score):
@@ -98,9 +108,13 @@ def evaluate_questionnaire(request):
     behavior_details = []
     raw_behavior_scores = []
     for answer, question in zip(behavior_answers, behavior_questions):
-        raw_score = behavior_answer_score(answer, question["balanced"], question["impulsive"])
+        raw_score, balanced_matches, impulsive_matches = behavior_answer_score(
+            answer, question["balanced"], question["impulsive"]
+        )
         raw_behavior_scores.append(raw_score)
-        if raw_score >= 3.25:
+        if not balanced_matches and not impulsive_matches:
+            answer_explanation = "沒有辨識到相關關鍵字，這題先給中性分數。"
+        elif raw_score >= 3.25:
             answer_explanation = "回答呈現較穩定、重視計畫的反應。"
         elif raw_score <= 1.75:
             answer_explanation = "回答顯示面對波動時，可能較容易受到情緒或短期消息影響。"
@@ -109,6 +123,8 @@ def evaluate_questionnaire(request):
         behavior_details.append({
             "label": question["label"],
             "score": raw_score,
+            "balanced_matches": balanced_matches,
+            "impulsive_matches": impulsive_matches,
             "explanation": answer_explanation,
         })
 
@@ -219,6 +235,24 @@ def evaluate_questionnaire(request):
 
     risk_class = min(5, max(1, score // 20 + 1))
 
+    # 記錄需要提醒使用者的財務狀況
+    financial_warnings = []
+
+    if monthly_surplus <= 0:
+        financial_warnings.append("每月收支沒有結餘")
+
+    if monthly_need <= 0:
+        financial_warnings.append("每月必要支出為零，無法評估預備金是否足夠")
+    elif emergency_months < 3:
+        financial_warnings.append("緊急預備金不足三個月")
+
+    if financial_score < 40:
+        financial_warnings.append("財務條件評分低於 40 分")
+
+    # 有上述狀況時，最高先列為第二級，也就是保守型
+    if financial_warnings:
+        risk_class = min(risk_class, 2)
+
     if risk_class <= 2:
         investor_type = "保守型"
     elif risk_class == 3:
@@ -232,6 +266,12 @@ def evaluate_questionnaire(request):
         type_reason = "你的風險意願較高，但目前財務條件限制了可承受的風險。"
     else:
         type_reason = "你的風險意願與財務承受能力大致相符。"
+    
+    if financial_warnings:
+        type_reason += (
+        " 因為" + "、".join(financial_warnings)
+        + "，目前先以保守型作為配置參考。"
+    )
 
     dimension_details = [
         {
@@ -257,6 +297,11 @@ def evaluate_questionnaire(request):
 
     return {
         "score": score,
+        "investment_amount": investment,
+        "monthly_surplus": monthly_surplus,
+        "monthly_need": monthly_need,
+        "emergency_months": emergency_months,
+        "emergency_gap": max(monthly_need * 3 - emergency, 0),
         "investor_type": investor_type,
         "type_reason": type_reason,
         "dimensions": [traditional_score, behavior_score, financial_score],
