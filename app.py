@@ -52,14 +52,15 @@ def analyze():
     selected_portfolio = portfolios[portfolio_key]
 
     portfolio_reasons = {
-        "conservative": "以歷史波動估計為基礎，尋找波動度最低的配置；仍可能產生虧損。",
-        "moderate": "依模型預期報酬與歷史波動，尋找夏普比率最高的配置。",
-        "aggressive": "以較高的模型報酬為目標尋找低波動配置；若最佳化失敗，則配置於預期報酬最高的資產。",
+        "conservative": "模型以過去價格變動為參考，尋找波動較小的配置；保守型仍可能虧損。",
+        "moderate": "模型同時考慮估計報酬與過去波動，尋找兩者相對平衡的配置。",
+        "aggressive": "模型以較高的估計報酬為目標，再考慮降低波動；某些情況下配置可能集中於單一資產。",
     }
 
     return render_template(
         "report.html",
         score=result["score"],
+        financial_warnings=result["financial_warnings"],
         monthly_surplus=result["monthly_surplus"],
         monthly_need=result["monthly_need"],
         emergency_months=result["emergency_months"],
@@ -71,6 +72,7 @@ def analyze():
         behavior_details=result["behavior_details"],
         portfolio=selected_portfolio,
         portfolio_reason=portfolio_reasons[portfolio_key],
+        concentrated=max(selected_portfolio["weights"].values()) >= 0.5,
         investment_amount=result["investment_amount"],
         model_comparison=portfolio_result["model_comparison"],
         prior_returns=portfolio_result["prior_returns"],

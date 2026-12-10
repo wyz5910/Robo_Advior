@@ -261,9 +261,9 @@ def evaluate_questionnaire(request):
         investor_type = "成長型"
 
     if tolerance_score < capacity_score:
-        type_reason = "你的風險意願較保守，目前財務條件可以承受更多波動。"
+        type_reason = "你的風險意願分數低於財務條件分數。"
     elif capacity_score < tolerance_score:
-        type_reason = "你的風險意願較高，但目前財務條件限制了可承受的風險。"
+        type_reason = "你的風險意願分數高於財務條件分數。"
     else:
         type_reason = "你的風險意願與財務承受能力大致相符。"
     
@@ -298,6 +298,7 @@ def evaluate_questionnaire(request):
     return {
         "score": score,
         "investment_amount": investment,
+        "financial_warnings": financial_warnings,
         "monthly_surplus": monthly_surplus,
         "monthly_need": monthly_need,
         "emergency_months": emergency_months,
