@@ -1,6 +1,6 @@
 """Web routes and reproducible report packages. Run: python app.py."""
 from collections import OrderedDict
-from datetime import timedelta
+from datetime import date, timedelta
 import hashlib
 import importlib.metadata
 import io
@@ -8,9 +8,11 @@ import json
 import os
 import secrets
 import sys
+import tempfile
 from pathlib import Path
-from datetime import date
 from threading import RLock
+import urllib.error
+import urllib.request
 
 if __name__ == "__main__":
     import argparse
@@ -19,7 +21,7 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true", help="檢查套件、HTML、行情與完整報告")
     parser.add_argument("--port", type=int, default=None, help="本機連接埠，例如 5001")
     start_args = parser.parse_args()
-    missing = [name for name in ("flask", "numpy", "pandas", "scipy", "yfinance")
+    missing = [name for name in ("flask", "numpy", "pandas", "scipy")
                if importlib.util.find_spec(name) is None]
     if missing:
         print("缺少套件：" + ", ".join(missing))
@@ -30,6 +32,7 @@ if __name__ == "__main__":
 import pandas as pd
 from flask import Flask, render_template, request, session, g, Response
 from itsdangerous import URLSafeTimedSerializer, BadSignature
+from werkzeug.datastructures import MultiDict
 from werkzeug.exceptions import HTTPException
 
 from mpt import (ASSETS, TICKERS, BASE_DIR, DataUnavailable, Snapshot,
@@ -43,11 +46,14 @@ production = os.environ.get("ROBO_ENV") == "production"
 secret = os.environ.get("SECRET_KEY")
 if production and (not secret or len(secret) < 32):
     raise RuntimeError("ROBO_ENV=production 必須設定至少 32 字元的固定 SECRET_KEY；本機 HTTP 請取消 ROBO_ENV")
-app.config.update(SECRET_KEY=secret or secrets.token_hex(32), MAX_CONTENT_LENGTH=2*1024*1024,
+app.config.update(SECRET_KEY=secret or secrets.token_hex(32), MAX_CONTENT_LENGTH=2 * 1024 * 1024,
                   SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=production, PERMANENT_SESSION_LIFETIME=timedelta(hours=2))
 cache = OrderedDict()
 cache_lock = RLock()
+
+SCENARIOS = {"reserve": "預備金增加 3 萬元", "horizon": "用錢期限延長一級",
+             "payments": "每月還款減少 5,000 元"}
 
 
 def canonical(value):
@@ -75,7 +81,8 @@ def csrf_token():
 
 def check_csrf():
     try:
-        nonce = URLSafeTimedSerializer(app.secret_key, salt="robo-csrf").loads(request.form.get("csrf_token", ""), max_age=7200)
+        nonce = URLSafeTimedSerializer(app.secret_key, salt="robo-csrf").loads(
+            request.form.get("csrf_token", ""), max_age=7200)
         return isinstance(nonce, str) and secrets.compare_digest(nonce, session.get("nonce", ""))
     except BadSignature:
         return False
@@ -84,6 +91,49 @@ def check_csrf():
 @app.before_request
 def nonce():
     g.nonce = secrets.token_urlsafe(18)
+
+
+def sync_github_csv_to_temp():
+    """若設定 GITHUB_PRICES_CSV_URL，先原子下載到暫存／快取 CSV，失敗則退回既有快取。"""
+    url = os.environ.get("GITHUB_PRICES_CSV_URL", "").strip()
+    if not url:
+        return
+    cache_path = Path(os.environ.get("PRICES_CACHE_PATH", str(BASE_DIR / ".cache" / "github_prices.csv")))
+    ttl = max(0, int(os.environ.get("PRICES_TTL_SECONDS", "3600")))
+    token = os.environ.get("GITHUB_TOKEN", "").strip() or None
+
+    import time
+    if cache_path.exists() and (time.time() - cache_path.stat().st_mtime) < ttl:
+        return
+
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    headers = {"User-Agent": "robo-advisor-csv-loader"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=15.0) as resp:
+            payload = resp.read()
+        if not payload.strip():
+            return
+        fd, tmp_name = tempfile.mkstemp(prefix=".prices_", suffix=".csv", dir=cache_path.parent)
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(payload)
+            os.replace(tmp_path, cache_path)
+        finally:
+            if tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        app.logger.warning("GitHub CSV download skipped, fallback to local cache: %s", exc)
+
+
+def get_snapshot(preferred=None):
+    if preferred is not None:
+        return preferred
+    sync_github_csv_to_temp()
+    return load_snapshot()
 
 
 def questionnaire(error=None, status=200, values=None):
@@ -101,17 +151,17 @@ def read_inputs(values):
     if any(len(values.getlist(key)) != 1 for key in values):
         raise QuestionnaireError("請勿重複提交相同欄位")
     cap, frequency = 0.40, 3
-    holdings = {ticker: number_from_form(values, "holding_"+ticker, optional=True) for ticker in TICKERS}
+    holdings = {ticker: number_from_form(values, "holding_" + ticker, optional=True) for ticker in TICKERS}
     investment = number_from_form(values, "ca_4")
     result = evaluate_questionnaire(values, funding_amount=investment)
-    fields = [field for field,_,_ in QUESTIONS] + [f"be_{i}" for i in (1,2,3)] + [f"ca_{i}" for i in range(1,9)]
+    fields = [field for field, _, _ in QUESTIONS] + [f"be_{i}" for i in (1, 2, 3)] + [f"ca_{i}" for i in range(1, 9)]
     inputs = {field: values.get(field, "").strip() for field in fields}
     inputs.update({"high_interest_debt": values.get("high_interest_debt"), "remarks": result["remarks"],
-                   "max_weight": format(cap,".2f"), "rebalance_months": str(frequency)})
-    inputs.update({"holding_"+ticker: repr(value) for ticker,value in holdings.items()})
-    sim=result["simulation"]
-    inputs.update(goal_label=sim["goal_label"],goal_amount=repr(sim["goal_amount"]),
-                  monthly_contribution=repr(sim["monthly_requested"]),simulation_years=str(sim["years"]))
+                   "max_weight": format(cap, ".2f"), "rebalance_months": str(frequency)})
+    inputs.update({"holding_" + ticker: repr(value) for ticker, value in holdings.items()})
+    sim = result["simulation"]
+    inputs.update(goal_label=sim["goal_label"], goal_amount=repr(sim["goal_amount"]),
+                  monthly_contribution=repr(sim["monthly_requested"]), simulation_years=str(sim["years"]))
     inputs.update(result["follow_ups"])
     inputs.update(result["confirmations"])
     inputs["fu_debt_amount"] = repr(result["high_interest_amount"])
@@ -159,7 +209,7 @@ def package_for(snapshot, analysis, result, inputs, identity):
             "unavailable": not analysis["market_available"], "recommendation_reason": analysis.get("reason"),
             "policy": result["policy"],
             "execution_prices": snapshot.execution_prices if snapshot else None,
-            "expected_weights": {ticker: round(weight,10) for ticker,weight in analysis["portfolio"]["weights"].items()}}
+            "expected_weights": {ticker: round(weight, 10) for ticker, weight in analysis["portfolio"]["weights"].items()}}
     body["report_id"] = digest(body)
     return body
 
@@ -174,7 +224,7 @@ def render_report(result, cap, frequency, holdings, inputs, *, snapshot=None, ar
         try:
             if archived and snapshot is None:
                 raise DataUnavailable("封存報告沒有有效行情")
-            snapshot = snapshot or load_snapshot()
+            snapshot = get_snapshot(snapshot)
             analysis, identity = calculate(snapshot, result, cap, frequency)
         except DataUnavailable as exc:
             snapshot = None
@@ -183,7 +233,7 @@ def render_report(result, cap, frequency, holdings, inputs, *, snapshot=None, ar
             app.logger.warning("Model unavailable: %s", exc)
             analysis = unavailable_analysis("ETF 模型計算未完成，請更新資料並重新檢查；不以虛構配置取代。", snapshot)
     if expected is not None and (set(expected) != set(analysis["portfolio"]["weights"])
-            or any(abs(w-expected[t]) > 1e-8 for t,w in analysis["portfolio"]["weights"].items())):
+            or any(abs(w - expected[t]) > 1e-8 for t, w in analysis["portfolio"]["weights"].items())):
         raise QuestionnaireError("重現結果與封存權重不一致，請確認運算環境")
     if analysis["market_available"]:
         limits = analysis["portfolio"]["limits"]
@@ -194,21 +244,21 @@ def render_report(result, cap, frequency, holdings, inputs, *, snapshot=None, ar
     else:
         concerns.append(analysis["reason"])
         plan = None
-    analysis=dict(analysis)
-    simulation=None
+    analysis = dict(analysis)
+    simulation = None
     if analysis["market_available"]:
-        sim=result["simulation"]
-        initial=result["funding"]["investable"]+sum(holdings.values())
-        simulation=run_monte_carlo(snapshot,analysis["portfolio"]["weights"],initial,
-                                   sim["monthly_effective"],sim["years"],sim["goal_amount"],load_config())
-    analysis["simulation"]=simulation
-    if expected_simulation is not None and digest(simulation)!=digest(expected_simulation):
+        sim = result["simulation"]
+        initial = result["funding"]["investable"] + sum(holdings.values())
+        simulation = run_monte_carlo(snapshot, analysis["portfolio"]["weights"], initial,
+                                   sim["monthly_effective"], sim["years"], sim["goal_amount"], load_config())
+    analysis["simulation"] = simulation
+    if expected_simulation is not None and digest(simulation) != digest(expected_simulation):
         raise QuestionnaireError("重現情境模擬不一致，請確認原版本環境")
     images = report_images(analysis, result["dimensions"])
     user_quotes = {t: float(inputs.get("quote_" + t) or 0) for t in TICKERS}
     quotes = user_quotes if any(user_quotes.values()) else snapshot.execution_prices if snapshot else None
-    if (any(user_quotes.values()) and snapshot
-            and (date.fromisoformat(snapshot.as_of)-date.fromisoformat(inputs["quote_as_of"])).days > 7):
+    if (any(user_quotes.values()) and snapshot and inputs.get("quote_as_of")
+            and (date.fromisoformat(snapshot.as_of) - date.fromisoformat(inputs["quote_as_of"])).days > 7):
         quotes = None
     purchases = purchase_plan(holdings, result["investment_amount"], analysis["portfolio"]["weights"],
                               quotes, result["funding"]["reserved"], load_config()) if analysis["market_available"] else {
@@ -231,10 +281,6 @@ def render_report(result, cap, frequency, holdings, inputs, *, snapshot=None, ar
                            scenario_label=SCENARIOS.get(inputs.get("scenario_key")))
 
 
-SCENARIOS = {"reserve": "預備金增加 3 萬元", "horizon": "用錢期限延長一級",
-             "payments": "每月還款減少 5,000 元"}
-
-
 def scenario_inputs(inputs, choice):
     values = dict(inputs)
     if choice == "reserve":
@@ -252,7 +298,6 @@ def scenario_inputs(inputs, choice):
 def scenario_options(snapshot, result, holdings, inputs, cap):
     if snapshot is None:
         return []
-    from werkzeug.datastructures import MultiDict
     try:
         _, covariance, _, posterior = estimates(snapshot.returns, load_config())
     except (ValueError, RuntimeError, TypeError, KeyError):
@@ -263,8 +308,8 @@ def scenario_options(snapshot, result, holdings, inputs, cap):
             candidate, _, _, _, _ = read_inputs(MultiDict(scenario_inputs(inputs, choice)))
             weights = allocate(posterior, covariance, candidate["policy"], cap, load_config())
             options.append({"key": choice, "label": label,
-                            "vol": float((weights@covariance@weights)**.5),
-                            "equity": float(sum(weights[i] for i,t in enumerate(TICKERS) if ASSETS[t]["group"] == "equity")),
+                            "vol": float((weights @ covariance @ weights) ** .5),
+                            "equity": float(sum(weights[i] for i, t in enumerate(TICKERS) if ASSETS[t]["group"] == "equity")),
                             "investable": candidate["funding"]["investable"]})
         except (QuestionnaireError, ValueError, RuntimeError):
             options.append({"key": choice, "label": label, "error": "此情境需先確認輸入或資料"})
@@ -281,7 +326,7 @@ def analyze():
     if not check_csrf():
         return questionnaire("表單已過期，請重新送出", 400, request.form)
     try:
-        if request.content_length and request.content_length > 64*1024:
+        if request.content_length and request.content_length > 64 * 1024:
             raise QuestionnaireError("問卷內容過大")
         return render_report(*read_inputs(request.form))
     except (QuestionnaireError, ValueError) as exc:
@@ -304,22 +349,23 @@ def reproduce():
             raise QuestionnaireError("重現檔內容已改變或損壞")
         if package["environment"] != environment_identity():
             raise QuestionnaireError("程式或數值套件版本已改變，不能宣稱精確重現；請使用原版本環境")
-        csv = package["prices_csv"]
-        if csv is not None and (not isinstance(csv, str) or hashlib.sha256(csv.encode("utf-8")).hexdigest() != package["data_sha256"]):
+        csv_text = package["prices_csv"]
+        if csv_text is not None and (not isinstance(csv_text, str) or hashlib.sha256(csv_text.encode("utf-8")).hexdigest() != package["data_sha256"]):
             raise QuestionnaireError("封存行情驗證失敗")
-        prices = validate_prices(pd.read_csv(io.StringIO(csv), index_col=0, converters={t: float for t in TICKERS}), require_fresh=False) if csv is not None else None
+        prices = validate_prices(pd.read_csv(io.StringIO(csv_text), index_col=0, converters={t: float for t in TICKERS}), require_fresh=False) if csv_text is not None else None
         if prices is not None and prices.index[-1].strftime("%Y-%m-%d") != package["data_as_of"]:
             raise QuestionnaireError("封存行情日期不一致")
         if not isinstance(package["unavailable"], bool) or (prices is None and not package["unavailable"]):
             raise QuestionnaireError("封存建議類型不正確")
-        if not isinstance(package["inputs"], dict) or not all(isinstance(v,str) for v in package["inputs"].values()):
+        if not isinstance(package["inputs"], dict) or not all(isinstance(v, str) for v in package["inputs"].values()):
             raise QuestionnaireError("封存問卷格式不正確")
-        from werkzeug.datastructures import MultiDict
         result, cap, frequency, holdings, inputs = read_inputs(MultiDict(package["inputs"]))
         if digest(result["policy"]) != digest(package["policy"]):
             raise QuestionnaireError("個人化參數驗證失敗")
         expected = package["expected_weights"]
-        if (set(expected) != (set() if package["unavailable"] else set(TICKERS)) or any(isinstance(v,bool) or not isinstance(v,(int,float)) or not 0<=v<=1 for v in expected.values()) or (expected and abs(sum(expected.values())-1)>1e-7)):
+        if (set(expected) != (set() if package["unavailable"] else set(TICKERS))
+                or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1 for v in expected.values())
+                or (expected and abs(sum(expected.values()) - 1) > 1e-7)):
             raise QuestionnaireError("封存配置格式不正確")
         quotes = package.get("execution_prices")
         if quotes is not None and (not isinstance(quotes, dict) or set(quotes) != set(TICKERS)
@@ -329,7 +375,7 @@ def reproduce():
         reason = package["recommendation_reason"] if package["unavailable"] else None
         if package["unavailable"] and (not isinstance(reason, str) or not reason):
             raise QuestionnaireError("封存建議說明不正確")
-        if (not package["unavailable"] and not isinstance(package.get("expected_simulation"),dict)
+        if (not package["unavailable"] and not isinstance(package.get("expected_simulation"), dict)
                 or package["unavailable"] and package.get("expected_simulation") is not None):
             raise QuestionnaireError("封存情境模擬格式不正確")
         if not isinstance(package.get("expected_purchases"), dict):
@@ -338,7 +384,7 @@ def reproduce():
                              fallback_reason=reason, expected_purchases=package["expected_purchases"],
                              expected_simulation=package.get("expected_simulation"))
     except (QuestionnaireError, ValueError, TypeError, KeyError, OSError, DataUnavailable) as exc:
-        return report_upload(str(exc) if isinstance(exc,(QuestionnaireError,DataUnavailable)) else "無法讀取重現檔，請確認完整 JSON 檔案", 400)
+        return report_upload(str(exc) if isinstance(exc, (QuestionnaireError, DataUnavailable)) else "無法讀取重現檔，請確認完整 JSON 檔案", 400)
 
 
 @app.get("/reports")
@@ -360,12 +406,12 @@ def scenario():
         body = dict(original)
         if body.pop("report_id", None) != digest(body):
             raise QuestionnaireError("原報告資料已改變")
-        csv = original["prices_csv"]
-        if not isinstance(csv, str) or hashlib.sha256(csv.encode()).hexdigest() != original["data_sha256"]:
+        csv_text = original["prices_csv"]
+        if not isinstance(csv_text, str) or hashlib.sha256(csv_text.encode()).hexdigest() != original["data_sha256"]:
             raise QuestionnaireError("此報告沒有可用的封存行情，請更新行情後重新評估")
         if not isinstance(original.get("inputs"), dict) or not all(isinstance(v, str) for v in original["inputs"].values()):
             raise QuestionnaireError("原報告問卷格式不正確")
-        prices = validate_prices(pd.read_csv(io.StringIO(csv), index_col=0, converters={t: float for t in TICKERS}), require_fresh=False)
+        prices = validate_prices(pd.read_csv(io.StringIO(csv_text), index_col=0, converters={t: float for t in TICKERS}), require_fresh=False)
         if prices.index[-1].strftime("%Y-%m-%d") != original["data_as_of"]:
             raise QuestionnaireError("封存行情日期不一致")
         quotes = original.get("execution_prices")
@@ -378,7 +424,6 @@ def scenario():
         changed = scenario_inputs(original["inputs"], choice)
         changed["scenario_key"] = choice
         changed["original_report_id"] = original["report_id"]
-        from werkzeug.datastructures import MultiDict
         return render_report(*read_inputs(MultiDict(changed)), snapshot=snapshot, archived=True)
     except (QuestionnaireError, ValueError, KeyError, TypeError, DataUnavailable) as exc:
         return report_upload(str(exc) if isinstance(exc, (QuestionnaireError, DataUnavailable)) else "試算資料無法讀取", 400)
@@ -398,15 +443,18 @@ def adjust():
             field = "holding_" + ticker
             if len(request.form.getlist(field)) > 1:
                 raise QuestionnaireError("請勿重複提交相同欄位")
-            values[field] = request.form.get(field, "")
+            raw_val = request.form.get(field, "").strip()
+            if raw_val != "":
+                values[field] = raw_val
         if request.form.get("quote_mode") == "manual":
             for ticker in TICKERS:
                 if len(request.form.getlist("quote_" + ticker)) != 1:
                     raise QuestionnaireError("請完整填寫八檔參考價格，且每欄只能送出一次")
-                values["quote_" + ticker] = request.form.get("quote_" + ticker, "")
-            values["quote_as_of"] = request.form.get("quote_as_of", "")
-        from werkzeug.datastructures import MultiDict
-        return render_report(*read_inputs(MultiDict(values)))
+                values["quote_" + ticker] = request.form.get("quote_" + ticker, "").strip()
+            values["quote_as_of"] = request.form.get("quote_as_of", "").strip()
+        parsed = read_inputs(MultiDict(values))
+        app.logger.debug("adjust holdings: %s", parsed[3])
+        return render_report(*parsed)
     except (QuestionnaireError, ValueError, TypeError) as exc:
         return report_upload(str(exc) if isinstance(exc, QuestionnaireError) else "無法更新帳戶資料，請重新評估", 400)
 
@@ -414,61 +462,61 @@ def adjust():
 @app.post("/export/csv")
 def export_csv():
     if not check_csrf():
-        return report_upload("表單已過期，請重新送出",400)
+        return report_upload("表單已過期，請重新送出", 400)
     try:
-        if request.content_length and request.content_length>1_500_000:
+        if request.content_length and request.content_length > 1_500_000:
             raise QuestionnaireError("匯出資料過大")
-        package=json.loads(request.form.get("report_package",""))
-        if not isinstance(package,dict) or package.get("format")!="robo-report-eight-v6":
+        package = json.loads(request.form.get("report_package", ""))
+        if not isinstance(package, dict) or package.get("format") != "robo-report-eight-v6":
             raise QuestionnaireError("報告格式不正確")
-        body=dict(package)
-        if body.pop("report_id",None)!=digest(body) or package["environment"]!=environment_identity():
+        body = dict(package)
+        if body.pop("report_id", None) != digest(body) or package["environment"] != environment_identity():
             raise QuestionnaireError("報告已改變或版本不符，請重新評估")
-        weights=package["expected_weights"]
-        if set(weights)!=set(TICKERS) or abs(sum(weights.values())-1)>1e-7:
+        weights = package["expected_weights"]
+        if set(weights) != set(TICKERS) or abs(sum(weights.values()) - 1) > 1e-7:
             raise QuestionnaireError("這份報告沒有可匯出的 ETF 配置")
-        market_date=date.fromisoformat(package["data_as_of"]).isoformat()
-        purchase_rows=package["expected_purchases"].get("rows",[])
-        if not isinstance(purchase_rows,list):
+        market_date = date.fromisoformat(package["data_as_of"]).isoformat()
+        purchase_rows = package["expected_purchases"].get("rows", [])
+        if not isinstance(purchase_rows, list):
             raise QuestionnaireError("買入資料格式不正確")
         for row in purchase_rows:
-            if (not isinstance(row,dict) or row.get("ticker") not in TICKERS
-                    or type(row.get("shares")) is not int or not 0<=row["shares"]<=1e15
-                    or isinstance(row.get("total"),bool) or not isinstance(row.get("total"),(int,float))
-                    or not 0<=row["total"]<=1e15):
+            if (not isinstance(row, dict) or row.get("ticker") not in TICKERS
+                    or type(row.get("shares")) is not int or not 0 <= row["shares"] <= 1e15
+                    or isinstance(row.get("total"), bool) or not isinstance(row.get("total"), (int, float))
+                    or not 0 <= row["total"] <= 1e15):
                 raise QuestionnaireError("買入股數或支出不正確")
-        if len({row["ticker"] for row in purchase_rows})!=len(purchase_rows):
+        if len({row["ticker"] for row in purchase_rows}) != len(purchase_rows):
             raise QuestionnaireError("買入資料重複")
         import csv
-        output=io.StringIO(newline="")
-        writer=csv.writer(output)
-        writer.writerow(["報告編號","行情日期","ETF代碼","名稱","類別","市場","權重","試算買入股數","含費用支出"])
-        rows={row["ticker"]:row for row in purchase_rows}
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["報告編號", "行情日期", "ETF代碼", "名稱", "類別", "市場", "權重", "試算買入股數", "含費用支出"])
+        rows = {row["ticker"]: row for row in purchase_rows}
         for t in TICKERS:
-            if not isinstance(weights[t],(int,float)) or not 0<=weights[t]<=1:
+            if not isinstance(weights[t], (int, float)) or not 0 <= weights[t] <= 1:
                 raise QuestionnaireError("配置權重不正確")
-            row=rows.get(t,{})
-            writer.writerow([package["report_id"],market_date,t,ASSETS[t]["name"],ASSETS[t]["group"],ASSETS[t]["market"],
-                             format(weights[t],".10f"),row.get("shares",""),row.get("total","")])
-        return Response("\ufeff"+output.getvalue(),content_type="text/csv; charset=utf-8",
-                        headers={"Content-Disposition":'attachment; filename="portfolio-'+package["report_id"][:12]+'.csv"'})
-    except (ValueError,KeyError,TypeError) as exc:
-        return report_upload(str(exc) if isinstance(exc,QuestionnaireError) else "無法匯出報告",400)
+            row = rows.get(t, {})
+            writer.writerow([package["report_id"], market_date, t, ASSETS[t]["name"], ASSETS[t]["group"], ASSETS[t]["market"],
+                             format(weights[t], ".10f"), row.get("shares", ""), row.get("total", "")])
+        return Response("\ufeff" + output.getvalue(), content_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": 'attachment; filename="portfolio-' + package["report_id"][:12] + '.csv"'})
+    except (ValueError, KeyError, TypeError) as exc:
+        return report_upload(str(exc) if isinstance(exc, QuestionnaireError) else "無法匯出報告", 400)
 
 
 @app.get("/healthz")
 def healthz():
     try:
-        snapshot = load_snapshot()
-        return {"status":"ready", "data_as_of":snapshot.as_of, "rows":len(snapshot.prices), "model":MODEL_VERSION}
+        snapshot = get_snapshot()
+        return {"status": "ready", "data_as_of": snapshot.as_of, "rows": len(snapshot.prices), "model": MODEL_VERSION}
     except DataUnavailable:
-        return {"status":"unavailable", "message":"行情資料尚未就緒"}, 503
+        return {"status": "unavailable", "message": "行情資料尚未就緒"}, 503
 
 
 @app.after_request
 def headers(response):
-    response.headers.update({"Cache-Control":"no-store", "X-Content-Type-Options":"nosniff",
-                             "Referrer-Policy":"no-referrer", "X-Frame-Options":"DENY"})
+    response.headers.update({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                             "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"})
     response.headers["Content-Security-Policy"] = ("default-src 'self'; "
         f"script-src 'self' 'nonce-{g.nonce}'; "
         "style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
@@ -503,9 +551,9 @@ if __name__ == "__main__":
         if health.status_code != 200:
             print('請先執行："' + sys.executable + '" "' + str(BASE_DIR / "update_data.py") + '"')
             sys.exit(1)
-        form = {**{f"tr_{i}": "4" for i in range(1, 6)}, **{f"be_choice_{i}": "4" for i in (1,2,3)},
-                "ca_1":"100000", "ca_2":"30000", "ca_3":"200000", "ca_4":"100000",
-                "ca_5":"0", "ca_6":"0", "ca_7":"0", "ca_8":"0", "high_interest_debt":"no"}
+        form = {**{f"tr_{i}": "4" for i in range(1, 6)}, **{f"be_choice_{i}": "4" for i in (1, 2, 3)},
+                "ca_1": "100000", "ca_2": "30000", "ca_3": "200000", "ca_4": "100000",
+                "ca_5": "0", "ca_6": "0", "ca_7": "0", "ca_8": "0", "high_interest_debt": "no"}
         form["confirm_funds"] = "separate"
         import re
         form["csrf_token"] = re.search(r'name="csrf_token" value="([^"]+)"', home.get_data(as_text=True)).group(1)
@@ -516,8 +564,8 @@ if __name__ == "__main__":
         if report.status_code != 200 or package is None or package["unavailable"]:
             print("完整報告：失敗，請檢查模型與行情")
             sys.exit(1)
-        replay = client.post("/reproduce", data={"csrf_token":form["csrf_token"],
-                   "replay_file":(io.BytesIO(json.dumps(package, ensure_ascii=False).encode("utf-8")),"diagnostic.json")},
+        replay = client.post("/reproduce", data={"csrf_token": form["csrf_token"],
+                   "replay_file": (io.BytesIO(json.dumps(package, ensure_ascii=False).encode("utf-8")), "diagnostic.json")},
                    content_type="multipart/form-data")
         replay_payload = re.search(r'<script id="report-data"[^>]*>([\s\S]*?)</script>', replay.get_data(as_text=True))
         reproduced = json.loads(replay_payload.group(1))["package"] if replay_payload else None
