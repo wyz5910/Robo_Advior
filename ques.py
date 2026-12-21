@@ -29,7 +29,7 @@ FOLLOW_UPS = [
     {"field": "fu_loss", "section": "traditional", "title": "追問：如果投入 10 萬元暫時剩下 9 萬元，你能如何安排？",
      "choices": [("protect", "會影響必要用途，這筆錢應優先保留本金"), ("limited", "不影響生活，但只能接受小幅波動"), ("accept", "已有生活資金，可以按長期計畫持有")]},
     {"field": "fu_behavior", "section": "behavior", "title": "追問：什麼安排能幫你避免在波動時衝動操作？",
-     "choices": [("cash", "先保留現金，暫時不承受市場波動"), ("small", "只用小額投入，主要資金保留現金"), ("plan", "訂好投入與檢視計畫，避免頻繁交易")]},
+     "choices": [("cautious", "先了解風險，只使用能承受損失的資金"), ("small", "只用小額分批投入，降低情緒影響"), ("plan", "訂好投入與檢視計畫，避免頻繁交易")]},
     {"field": "fu_support", "section": "financial", "title": "追問：目前月結餘不足，接下來的生活費主要如何支應？",
      "choices": [("savings", "使用現有儲蓄，先準備生活資金"), ("support", "有穩定退休金或家人支援，會重新核對收入"), ("uncertain", "尚未確定，先保留可動用資金")]},
     {"field": "fu_reserve", "section": "financial", "title": "追問：預備金還未達目標，你希望如何補足？",
@@ -153,13 +153,13 @@ def evaluate_questionnaire(form, *, funding_amount=None):
     profile = "conservative" if score < 40 else "moderate" if score < 70 else "aggressive"
     concerns = []
     if answers["tr_1"] == 5:
-        concerns.append("未滿 18 歲：本次依資金用途、財務條件與風險承受度提供 ETF／現金配置參考；實際開戶與投資請由法定代理人協助，依金融機構規定辦理")
+        concerns.append("未滿 18 歲：本次依資金用途、財務條件與風險承受度提供 ETF 配置參考；實際開戶與投資請由法定代理人協助，依金融機構規定辦理")
     if answers["tr_3"] == 1:
-        concerns.append("資金一年內需要使用，優先保留可立即動用的存款")
+        concerns.append("資金一年內需要使用；全 ETF 配置可能在用錢時虧損，不能保證按期取回本金")
     if answers["tr_4"] == 1 or answers["tr_5"] == 1:
-        concerns.append("需要本金保值或無法承受本金損失，這筆資金以現金與存款安排")
+        concerns.append("需要本金保值或無法承受本金損失，但六檔 ETF 都可能虧損；配置僅供了解，不代表符合保本需求")
     if need <= 0:
-        concerns.append("必要支出為零，預備金需求尚未確認，本次先保留現金")
+        concerns.append("必要支出為零，需先核對是否漏填；仍提供 ETF 比例，勿把低支出當成高承受能力")
     if surplus <= 0:
         concerns.append("每月收支沒有正結餘，優先保留生活資金並確認收入來源")
     if emergency_gap > 0:
@@ -187,52 +187,36 @@ def evaluate_questionnaire(form, *, funding_amount=None):
                                 emergency_months, payment_rate, debt_ratio, profile)
     effective_loss = follow_ups["fu_loss"] or ("limited" if conditions["fu_loss"] else "")
     effective_behavior = follow_ups["fu_behavior"] or ("small" if conditions["fu_behavior"] else "")
-    if effective_loss == "limited" or effective_behavior == "small":
-        policy["cash"] = max(policy["cash"], 0.85)
-        policy["equity_cap"] = min(policy["equity_cap"], 0.10)
-        policy["volatility_target"] = min(policy["volatility_target"], 0.02)
-    cash_only = (answers["tr_3"] == 1 or answers["tr_4"] == 1
-                 or answers["tr_5"] == 1 or need <= 0 or surplus <= 0
-                 or effective_loss == "protect" or effective_behavior == "cash"
-                 or conditions["fu_debt"] and debt_amount <= 0 or checks["confirm_debt"])
-    if conditions["fu_debt"] and debt_amount <= 0:
-        concerns.append("高利負債餘額尚未確認，本次先保留現金，確認後再規劃還款與配置")
-    if checks["confirm_debt"]:
-        concerns.append("已確認負債餘額尚不清楚；先保留現金，查明總餘額後重新評估")
+    if effective_loss in ("protect", "limited") or effective_behavior in ("cautious", "small"):
+        s = min(policy["personal_score"], .10 if effective_loss == "protect" or effective_behavior == "cautious" else .25)
+        policy.update(personal_score=s, equity_cap=.20+.60*s, aversion=22.-19.*s,
+                      volatility_target=.035+.13*s)
+    if conditions["fu_debt"] and debt_amount <= 0 or checks["confirm_debt"]:
+        concerns.append("負債餘額尚不清楚；ETF 比例仍提供參考，買入前請查清負債與可投入金額")
     total_funding = investment if funding_amount is None else funding_amount
-    funding = funding_recommendation(total_funding, emergency_gap, future_gap, debt_amount,
-                                     max(-surplus, 0) * 3, cash_only)
-    fraction = funding["investable"] / total_funding if total_funding > 0 else (
-        0.0 if cash_only or emergency_gap > 0 or future_gap > 0 or debt_amount > 0 else 1.0)
-    policy["cash"] = 1.0 - (1.0 - policy["cash"]) * fraction
-    policy["equity_cap"] *= fraction
-    policy["volatility_target"] *= fraction
-    policy["investment_fraction"] = fraction
-    policy["name"] = "現金與儲蓄優先" if policy["cash"] >= 1 - 1e-12 else policy["name"]
-    steps = ["先核對收入、生活支出與還款，預備金放在容易動用的帳戶。",
-             "以下金額是本次資金的用途規劃，還款預留在執行前仍列入現金。"]
+    funding = funding_recommendation(total_funding, emergency_gap, future_gap, debt_amount, max(-surplus, 0)*3)
+    steps = ["核對生活、近期支出與還款用途，僅以剩餘資金投入 ETF。",
+             "先看六檔 ETF 的比例與風險，再核對股價、費用與整數股數。"]
+    if funding["investable"] <= 0:
+        steps.append("本次新增資金沒有可投入餘額；仍提供 ETF 比例供規劃，待有可承受損失的資金再買入。")
     if follow_ups["fu_reserve"] == "gradual":
         steps.append(f"每月可先用結餘 {max(surplus, 0):,.0f} 元補預備金；補足後重新評估。")
-    if follow_ups["fu_short"] == "flexible":
-        steps.append("可延後的部分，等實際使用日期確定後再評估；本次仍保留原期限所需資金。")
     if follow_ups["fu_support"] == "support":
         steps.append("請把確定可取得的固定支援重新填入收入，再評估可投入金額。")
-    if follow_ups["fu_debt"] in ("penalty", "unknown", "") and conditions["fu_debt"]:
-        steps.append("還款預留先保留在存款，向金融機構查詢提前清償費用與到期安排。")
-    if follow_ups["fu_behavior"] == "plan":
-        steps.append("採固定投入與每三個月檢視一次的計畫，避免因短期漲跌頻繁調整。")
-    effects = {"fu_short": "沿用原本用錢期限，保留近期資金；不因可延後就自動提高風險。",
-               "fu_loss": "若這筆錢承受不了損失，提供現金配置；只能小幅波動時至少保留 85% 現金、股票上限 10%。",
-               "fu_behavior": "選擇保留現金時採現金配置；小額投入時至少保留 85% 現金；按計畫投入仍受原風險分數限制。",
-               "fu_support": "先保留生活資金；未確定或未列入收入的支援不直接當成可投資現金。",
-               "fu_reserve": "本次先保留預備金差額；逐月補足的選擇會另外提供每月儲蓄步驟。",
-               "fu_debt": "依高利負債餘額預留還款；有費用或不確定時先查合約，未實際還款前仍列入現金。"}
+    if conditions["fu_debt"]:
+        steps.append("向金融機構確認高利負債餘額及提前清償費用，再決定執行順序。")
+    effects = {"fu_short":"沿用用錢期限；短期 ETF 可能虧損，不能保證本金。",
+               "fu_loss":"承受不了損失或只接受小幅波動時降低風險參數；全 ETF 能達到的最低波動另列於報告。",
+               "fu_behavior":"謹慎或小額投入時降低風險參數；不把主觀焦慮轉成市場報酬預測。",
+               "fu_support":"先核對生活資金；未確認的支援不當作新增投入。",
+               "fu_reserve":"預備金差額安排於投資範圍之外，不加入 ETF 配置權重。",
+               "fu_debt":"預留高利負債用途；未知餘額不虛構數字，仍提供 ETF 比例。"}
     for detail in follow_up_details:
-        detail["effect"] = next(effects[q["field"]] for q in FOLLOW_UPS if q["title"] == detail["question"])
+        detail["effect"] = next(effects[x["field"]] for x in FOLLOW_UPS if x["title"] == detail["question"])
     return {
         "score": score, "profile": profile, "investment_amount": investment,
         "allocation_concerns": concerns, "financial_warnings": warnings,
-        "funding": funding, "cash_only": policy["cash"] >= 1 - 1e-12,
+        "funding": funding,
         "follow_ups": follow_ups, "follow_up_details": follow_up_details,
         "confirmations": confirmations,
         "high_interest_amount": debt_amount, "next_steps": steps,
@@ -241,7 +225,7 @@ def evaluate_questionnaire(form, *, funding_amount=None):
         "capacity_score": capacity, "tolerance_score": tolerance,
         "dimensions": [traditional, behavior, capacity], "remarks": remarks,
         "policy": policy, "answers": answers, "money": money, "behavior_details": behavior_details,
-        "type_reason": "採風險意願與財務承受能力中較低者，再依投資期限、追問與資金用途調整。條件不足也會提供現金與儲蓄建議。",
+        "type_reason": "採風險意願與財務承受能力中較低者，再依投資期限、追問與資金用途調整。所有有效問卷均提供 ETF 比例，另說明實際可投入金額與風險限制。",
         "dimension_details": [
             {"label": "風險偏好", "score": traditional, "explanation": "五題每題 0–3 分，加總除以 15，再乘 100。年齡不單獨決定類型。"},
             {"label": "行為反應", "score": behavior, "explanation": "三題每題 0–3 分，加總除以 9，再乘 100。文字補充不影響分數。"},
@@ -250,7 +234,7 @@ def evaluate_questionnaire(form, *, funding_amount=None):
     }
 
 
-def funding_recommendation(investment, emergency_gap, future_gap, debt_amount, living_gap, cash_only):
+def funding_recommendation(investment, emergency_gap, future_gap, debt_amount, living_gap):
     """Assign each dollar once. Debt is earmarked cash until actually repaid."""
     remaining = investment
     rows = []
@@ -260,8 +244,8 @@ def funding_recommendation(investment, emergency_gap, future_gap, debt_amount, l
         if need > 0:
             rows.append({"label": label, "need": need, "amount": amount, "gap": need - amount})
         remaining -= amount
-    investable = 0.0 if cash_only else remaining
-    rows.append({"label": "保留現金與存款" if cash_only else "可做個人化配置的餘額",
+    investable = remaining
+    rows.append({"label": "可投入 ETF 的新增餘額",
                  "need": remaining, "amount": remaining, "gap": 0.0})
     return {"total": investment, "rows": rows, "investable": investable,
             "reserved": investment - investable}
@@ -286,10 +270,9 @@ def personalized_policy(answers, traditional, behavior, surplus_rate, emergency_
     capacity = min(components.values())
     class_limit = {"conservative": 0.35, "moderate": 0.65, "aggressive": 1.0}[profile]
     personal = min(willingness, capacity, class_limit)
-    return {"name": {"conservative": "保守型", "moderate": "穩健型", "aggressive": "成長型"}[profile],
+    return {"name": {"conservative": "保守型 ETF", "moderate": "穩健型 ETF", "aggressive": "成長型 ETF"}[profile],
             "personal_score": float(personal), "willingness": float(willingness),
             "capacity": float(capacity), "components": components,
-            "cash": float(0.65 - 0.60 * personal),
             "equity_cap": float(0.20 + 0.60 * personal),
             "aversion": float(22.0 - 19.0 * personal),
             "volatility_target": float(0.035 + 0.13 * personal)}

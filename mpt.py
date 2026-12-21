@@ -24,9 +24,9 @@ TICKERS = list(ASSETS)
 EQUITY_INDICES = [i for i, ticker in enumerate(TICKERS) if ASSETS[ticker]["group"] == "equity"]
 CAP_OPTIONS = (0.25, 0.30, 0.40, 0.50)
 PROFILES = {
-    "conservative": {"name": "保守型", "cash": 0.60, "equity_cap": 0.20, "aversion": 20.0},
-    "moderate": {"name": "穩健型", "cash": 0.20, "equity_cap": 0.55, "aversion": 8.0},
-    "aggressive": {"name": "成長型", "cash": 0.05, "equity_cap": 0.80, "aversion": 3.0},
+    "conservative": {"name": "保守型 ETF", "personal_score": 0.0, "equity_cap": .20, "aversion": 22., "volatility_target": .035},
+    "moderate": {"name": "穩健型 ETF", "personal_score": .5, "equity_cap": .50, "aversion": 12.5, "volatility_target": .10},
+    "aggressive": {"name": "成長型 ETF", "personal_score": 1., "equity_cap": .80, "aversion": 3., "volatility_target": .165},
 }
 
 
@@ -36,12 +36,14 @@ def today_taipei():
 
 MODEL_CONFIG = {
     "risk_free_rate": 0.015, "market_risk_aversion": 2.5,
-    "covariance_shrinkage": 0.15, "tau": 0.05,
+    "covariance_shrinkage": 0.35, "tau": 0.05,
     "commission_rate": 0.001425, "slippage_rate": 0.0005,
     "sell_tax_rate": 0.001, "minimum_commission": 20.0, "views": [],
-    "max_trade_cost_ratio": 0.01,
+    "max_trade_cost_ratio": 0.01, "mean_shrinkage": 0.85,
+    "recent_covariance_weight": 0.25, "diversification_penalty": 0.04,
+    "turnover_penalty": 0.0025,
 }
-MODEL_VERSION = "personalized-4.0"
+MODEL_VERSION = "etf-only-5.0"
 
 
 def load_config():
@@ -132,7 +134,7 @@ def validate_prices(prices, *, today=None, require_fresh=True):
 def load_snapshot(*, require_fresh=True, today=None):
     try:
         payload = PRICE_FILE.read_bytes()
-        prices = pd.read_csv(io.BytesIO(payload), index_col=0)
+        prices = pd.read_csv(io.BytesIO(payload), index_col=0, converters={t: float for t in TICKERS})
     except (OSError, ValueError, pd.errors.ParserError) as exc:
         raise DataUnavailable("無法讀取行情，請管理者執行 update_data.py") from exc
     prices = validate_prices(prices, today=today, require_fresh=require_fresh)
@@ -151,272 +153,289 @@ tickets = TICKERS
 def regularize_covariance(covariance, shrinkage):
     covariance = np.asarray(covariance, dtype=float)
     covariance = (covariance + covariance.T) / 2
-    covariance = (1 - shrinkage) * covariance + shrinkage * np.diag(np.diag(covariance))
-    smallest = float(np.linalg.eigvalsh(covariance).min())
-    covariance += np.eye(len(covariance)) * max(1e-10 - smallest, 0)
+    covariance = (1-shrinkage)*covariance + shrinkage*np.diag(np.diag(covariance))
+    covariance += np.eye(len(covariance))*max(1e-10-float(np.linalg.eigvalsh(covariance).min()), 0)
     return covariance
 
 
 def black_litterman(prior, covariance, config):
-    """Views describe total annual simple returns; confidence is per view."""
+    # Optional explicit market views; questionnaire answers never create forecasts.
     if not config["views"]:
         return prior.copy()
-    p = np.array([[view["weights"].get(ticker, 0.0) for ticker in TICKERS]
-                  for view in config["views"]], dtype=float)
-    q = np.array([view["return"] for view in config["views"]])
-    confidence = np.array([view["confidence"] for view in config["views"]])
-    tau_cov = config["tau"] * covariance
-    diagonal = np.diag(p @ tau_cov @ p.T) * (1 - confidence) / confidence
-    omega = np.diag(np.maximum(diagonal, 1e-12))
-    return prior + tau_cov @ p.T @ np.linalg.solve(p @ tau_cov @ p.T + omega, q - p @ prior)
+    p = np.array([[v["weights"].get(t, 0.) for t in TICKERS] for v in config["views"]])
+    q = np.array([v["return"] for v in config["views"]])
+    c = np.array([v["confidence"] for v in config["views"]])
+    if not np.all((c > 0) & (c < 1)):
+        raise ValueError("市場觀點信心需介於 0 與 1")
+    tc = config["tau"]*covariance
+    omega = np.diag(np.maximum(np.diag(p@tc@p.T)*(1-c)/c, 1e-12))
+    return prior + tc@p.T@np.linalg.solve(p@tc@p.T+omega, q-p@prior)
 
 
 def estimates(returns, config):
     if len(returns) < LOOKBACK:
-        raise ValueError("估計配置至少需要 252 筆日報酬")
-    window = returns.iloc[-LOOKBACK:]
-    covariance = regularize_covariance(window.cov().to_numpy() * TRADING_DAYS,
-                                      config["covariance_shrinkage"])
-    historical = window.mean().to_numpy() * TRADING_DAYS
-    prior = config["risk_free_rate"] + config["market_risk_aversion"] * covariance @ np.full(len(TICKERS), 1 / len(TICKERS))
-    return historical, covariance, prior, black_litterman(prior, covariance, config)
+        raise ValueError("至少需要 252 筆日報酬")
+    window = returns.reindex(columns=TICKERS).iloc[-LOOKBACK:]
+    if not np.isfinite(window.to_numpy()).all():
+        raise ValueError("報酬率必須完整且有限")
+    mix = config["recent_covariance_weight"]
+    raw = ((1-mix)*window.cov() + mix*window.iloc[-63:].cov()).to_numpy()*TRADING_DAYS
+    covariance = regularize_covariance(raw, config["covariance_shrinkage"])
+    historical = window.mean().to_numpy()*TRADING_DAYS
+    # Winsorization only affects expected-return estimates, never realized backtest returns.
+    bounded = window.clip(lower=window.quantile(.025), upper=window.quantile(.975), axis=1)
+    signal = np.clip(bounded.mean().to_numpy()*TRADING_DAYS, -.10, .25)
+    prior = config["risk_free_rate"] + config["market_risk_aversion"]*covariance@np.full(6, 1/6)
+    blend = config["mean_shrinkage"]*prior + (1-config["mean_shrinkage"])*signal
+    return historical, covariance, prior, black_litterman(blend, covariance, config)
 
 
-def allocate(expected, covariance, profile, cap, config):
-    if (not isinstance(profile, dict) and profile not in PROFILES) or cap not in CAP_OPTIONS:
-        raise ValueError("配置設定不正確")
+def constraint_settings(profile, cap):
     policy = profile if isinstance(profile, dict) else PROFILES[profile]
-    invested = 1 - policy["cash"]
-    if invested <= 1e-12:
-        return np.r_[np.zeros(len(TICKERS)), 1.0]
-    # A feasible deterministic starting point: spread the equity sleeve, then bond and gold.
-    start = np.zeros(len(TICKERS))
-    start[EQUITY_INDICES] = policy["equity_cap"] / len(EQUITY_INDICES)
-    remaining = invested - start.sum()
-    start[3] = min(cap, remaining)
-    start[5] = remaining - start[3]
-    bounds = [(0, cap)] * len(TICKERS)
+    if cap not in CAP_OPTIONS:
+        raise ValueError("單檔上限不正確")
+    requested = float(policy["equity_cap"])
+    minimum_equity = max(0., 1-2*cap)
+    return policy, max(requested, minimum_equity), minimum_equity
+
+
+def solve_allocation(expected, covariance, profile, cap, config, previous=None):
+    policy, equity_cap, minimum_equity = constraint_settings(profile, cap)
+    s = float(policy["personal_score"])
+    start = np.zeros(6)
+    start[EQUITY_INDICES] = equity_cap/4
+    start[3] = min(cap, (1-equity_cap)/2)
+    start[5] = 1-start.sum()
     constraints = [
-        {"type": "eq", "fun": lambda w: w.sum() - invested},
-        {"type": "ineq", "fun": lambda w: policy["equity_cap"] - w[EQUITY_INDICES].sum()},
+        {"type": "eq", "fun": lambda w: w.sum()-1},
+        {"type": "ineq", "fun": lambda w: equity_cap-w[EQUITY_INDICES].sum()},
     ]
+    bounds = [(0., cap)]*6
+    def valid(result):
+        w = result.x
+        return (result.success and np.isfinite(w).all() and abs(w.sum()-1)<1e-7
+                and w.min()>=-1e-8 and w.max()<=cap+1e-7
+                and w[EQUITY_INDICES].sum()<=equity_cap+1e-7)
+    minimum = minimize(lambda w: w@covariance@w, start, jac=lambda w: 2*covariance@w,
+                       method="SLSQP", bounds=bounds, constraints=constraints,
+                       options={"maxiter": 500, "ftol": 1e-12})
+    if not valid(minimum):
+        raise RuntimeError("無法求得 ETF 最低風險配置")
+    requested_vol = float(policy["volatility_target"])
+    original_minimum_vol = float(np.sqrt(max(minimum.x@covariance@minimum.x, 0)))
+    # Long bonds and gold can be more volatile than a diversified equity sleeve.
+    # When the requested risk is infeasible, prioritize the lowest ETF risk,
+    # explicitly disclosing any necessary relaxation of the stock preference.
+    if original_minimum_vol > requested_vol+1e-7:
+        global_minimum = minimize(lambda w: w@covariance@w, np.full(6,1/6),
+                                  jac=lambda w: 2*covariance@w, method="SLSQP", bounds=bounds,
+                                  constraints=constraints[:1], options={"maxiter":500,"ftol":1e-12})
+        if (not global_minimum.success or not np.isfinite(global_minimum.x).all()
+                or abs(global_minimum.x.sum()-1)>1e-7
+                or global_minimum.x.min() < -1e-8 or global_minimum.x.max()>cap+1e-7):
+            raise RuntimeError("無法比較全 ETF 最低風險")
+        if global_minimum.fun < minimum.fun-1e-10:
+            equity_cap = max(equity_cap, float(global_minimum.x[EQUITY_INDICES].sum())+1e-8)
+            minimum = global_minimum
+    minimum_vol = float(np.sqrt(max(minimum.x@covariance@minimum.x, 0)))
+    target = max(requested_vol, minimum_vol+1e-7)
+    # Diversified reference by asset class; covariance retains ETF overlap effects.
+    reference = np.zeros(6)
+    reference[EQUITY_INDICES] = (.20+.60*s)/4
+    reference[3], reference[5] = .55-.40*s, .25-.20*s
     def objective(w):
-        variance = float(w @ covariance @ w)
-        if not isinstance(profile, dict) and profile == "conservative":
-            return variance
-        # A tiny strict convexity term gives a stable tie-break for equal assets.
-        return policy["aversion"] * variance / 2 - float(w @ expected) + 1e-8 * float(w @ w)
-    result = minimize(objective, start, method="SLSQP", bounds=bounds,
-                      constraints=constraints, options={"maxiter": 500, "ftol": 1e-11})
-    weights = np.asarray(result.x, dtype=float)
-    if (not result.success or not np.isfinite(weights).all()
-            or abs(weights.sum() - invested) > 1e-7 or weights.min() < -1e-8
-            or weights.max() > cap + 1e-7 or weights[EQUITY_INDICES].sum() > policy["equity_cap"] + 1e-7):
-        raise RuntimeError("無法求得符合限制的配置，暫停建議")
-    weights = np.maximum(weights, 0.0)
-    weights *= invested / weights.sum()
-    if "volatility_target" in policy:
-        volatility = float(np.sqrt(max(weights @ covariance @ weights, 0)))
-        multiplier = min(1.0, policy["volatility_target"] / max(volatility, 1e-12))
-        weights *= multiplier
-    return np.r_[weights, 1.0 - float(weights.sum())]
+        penalty = config["diversification_penalty"]*float((w-reference)@(w-reference))
+        if previous is not None:
+            penalty += config["turnover_penalty"]*float(np.sqrt((w-previous)**2+1e-12).sum())
+        return policy["aversion"]*float(w@covariance@w)/2 - (.15+.85*s)*float(w@expected) + penalty
+    if requested_vol < minimum_vol+1e-7:
+        weights = minimum.x
+    else:
+        limited = constraints + [{"type": "ineq", "fun": lambda w: target**2-w@covariance@w}]
+        result = minimize(objective, minimum.x, method="SLSQP", bounds=bounds,
+                          constraints=limited, options={"maxiter": 500, "ftol": 1e-11})
+        if not valid(result) or result.x@covariance@result.x > target**2+1e-8:
+            raise RuntimeError("ETF 最佳化未符合限制")
+        weights = result.x
+    weights = np.maximum(weights, 0.)
+    weights /= weights.sum()
+    details = {"minimum_vol": minimum_vol, "requested_vol": requested_vol,
+               "effective_vol_limit": target, "risk_target_unreachable": requested_vol < minimum_vol-1e-7,
+               "requested_equity_cap": float(policy["equity_cap"]), "effective_equity_cap": equity_cap,
+               "minimum_equity": minimum_equity, "equity_cap_relaxed": equity_cap > policy["equity_cap"]+1e-7}
+    details["original_minimum_vol"] = original_minimum_vol
+    return weights, details
+
+
+def allocate(expected, covariance, profile, cap, config, previous=None):
+    return solve_allocation(expected, covariance, profile, cap, config, previous)[0]
 
 
 def metrics(weights, expected, covariance, config):
-    annual = float(weights[:-1] @ expected + weights[-1] * config["risk_free_rate"])
-    volatility = float(np.sqrt(max(weights[:-1] @ covariance @ weights[:-1], 0)))
-    return {"return": annual, "vol": volatility,
-            "sharpe": (annual - config["risk_free_rate"]) / volatility if volatility > 1e-12 else None}
+    annual = float(weights@expected)
+    vol = float(np.sqrt(max(weights@covariance@weights, 0)))
+    return {"return": annual, "vol": vol,
+            "sharpe": (annual-config["risk_free_rate"])/vol if vol>1e-12 else None}
 
 
 def portfolio_for_window(returns, profile, cap, config):
     historical, covariance, prior, posterior = estimates(returns, config)
-    weights = allocate(posterior, covariance, profile, cap, config)
-    mvo_weights = allocate(historical, covariance, profile, cap, config)
-    return {
-        "name": (profile if isinstance(profile, dict) else PROFILES[profile])["name"], "weights": dict(zip(TICKERS + ["CASH"], map(float, weights))),
-        **metrics(weights, posterior, covariance, config),
-        "equity_weight": float(weights[EQUITY_INDICES].sum()),
-        "prior_returns": dict(zip(TICKERS, map(float, prior))),
-        "posterior_returns": dict(zip(TICKERS, map(float, posterior))),
-        "comparison": {"mvo": metrics(mvo_weights, historical, covariance, config),
-                       "bl": metrics(weights, posterior, covariance, config)},
-        "estimation_start": returns.iloc[-LOOKBACK:].index[0].strftime("%Y-%m-%d"),
-        "chart": monte_carlo_chart(historical, covariance, weights, profile, cap, config),
-    }
-
-
-def monte_carlo_chart(historical, covariance, chosen, profile, cap, config):
-    policy = profile if isinstance(profile, dict) else PROFILES[profile]
-    rng = np.random.default_rng(42)
-    candidates = rng.dirichlet(np.ones(len(TICKERS)), size=12000) * (1 - chosen[-1])
-    candidates = candidates[(candidates.max(axis=1) <= cap) &
-                            (candidates[:, EQUITY_INDICES].sum(axis=1) <= policy["equity_cap"])][:600]
-    points = [{"x": float(np.sqrt(w @ covariance @ w)),
-               "y": float(w @ historical + chosen[-1] * config["risk_free_rate"])} for w in candidates]
-    selected = metrics(chosen, historical, covariance, config)
-    return {"simulated": points, "selected": {"x": selected["vol"], "y": selected["return"]}}
+    weights, limits = solve_allocation(posterior, covariance, profile, cap, config)
+    variance = float(weights@covariance@weights)
+    risk = weights*(covariance@weights)/max(variance, 1e-12)
+    return {"name": (profile if isinstance(profile, dict) else PROFILES[profile])["name"],
+            "weights": dict(zip(TICKERS, map(float, weights))), **metrics(weights, posterior, covariance, config),
+            "equity_weight": float(weights[EQUITY_INDICES].sum()), "bond_weight": float(weights[3]), "gold_weight": float(weights[5]),
+            "risk_contributions": dict(zip(TICKERS, map(float, risk))),
+            "effective_assets": float(1/(weights@weights)), "limits": limits,
+            "prior_returns": dict(zip(TICKERS, map(float, prior))),
+            "posterior_returns": dict(zip(TICKERS, map(float, posterior))),
+            "historical_returns": dict(zip(TICKERS, map(float, historical))),
+            "estimation_start": returns.iloc[-LOOKBACK:].index[0].strftime("%Y-%m-%d")}
 
 
 def trade_cost(current, target, config, *, minimum=False):
-    """Costs on traded ETF value, excluding CASH. Rates are assumptions."""
-    differences = np.asarray(target)[:len(TICKERS)] - np.asarray(current)[:len(TICKERS)]
+    differences = np.asarray(target)-np.asarray(current)
     amounts = np.abs(differences)
-    commissions = amounts * config["commission_rate"]
+    fees = amounts*config["commission_rate"]
     if minimum:
-        commissions = np.where(amounts > 0.005, np.maximum(commissions, config["minimum_commission"]), 0)
-    return float(commissions.sum() + amounts.sum() * config["slippage_rate"] +
-                 np.maximum(-differences, 0).sum() * config["sell_tax_rate"])
+        fees = np.where(amounts>.005, np.maximum(fees, config["minimum_commission"]), 0.)
+    return float(fees.sum()+amounts.sum()*config["slippage_rate"]+np.maximum(-differences, 0).sum()*config["sell_tax_rate"])
 
 
-def rebalance_plan(holdings, new_cash, weights, config):
+def rebalance_plan(holdings, new_funding, weights, config):
     weights = np.asarray(weights, dtype=float)
-    current = np.array([holdings.get(ticker, 0.0) for ticker in TICKERS + ["CASH"]])
-    available = float(current.sum() + new_cash)
-    if available <= 0:
+    current = np.array([holdings.get(t, 0.) for t in TICKERS])
+    total = float(current.sum()+new_funding)
+    if total <= 0:
         return None
-    # Subtract costs before assigning the target, preserving the cash budget.
-    net = available
+    net = total
     for _ in range(100):
-        cost = trade_cost(current, net * weights, config, minimum=True)
-        updated = available - cost
+        updated = total-trade_cost(current, net*weights, config, minimum=True)
         if updated <= 0:
             return {"unaffordable": True}
-        if abs(updated - net) < 0.000001:
+        if abs(updated-net)<1e-6:
             net = updated
             break
         net = updated
-    targets = net * weights
+    targets = net*weights
     cost = trade_cost(current, targets, config, minimum=True)
-    if abs(float(targets.sum()) + cost - available) > 0.01:
+    if abs(targets.sum()+cost-total)>.01:
         return {"unaffordable": True}
-    rows = [{"ticker": ticker, "current": float(current[i]), "target": float(targets[i]),
-             "difference": float(targets[i] - current[i])} for i, ticker in enumerate(TICKERS + ["CASH"])]
-    return {"rows": rows, "total": available, "net": net, "cost": cost, "unaffordable": False}
+    return {"unaffordable": False, "total": total, "net": net, "cost": cost,
+            "rows": [{"ticker": t, "current": float(current[i]), "target": float(targets[i]),
+                      "difference": float(targets[i]-current[i])} for i,t in enumerate(TICKERS)]}
 
 
-def purchase_plan(holdings, new_cash, weights, quotes, reserved, config):
-    """Whole-share, buy-only illustration; prices are never adjusted-return prices."""
+def purchase_plan(holdings, new_funding, weights, quotes, reserved, config):
+    """Buy-only illustration. Reserved purposes are outside the ETF sleeve."""
     import math
     from decimal import Decimal, ROUND_CEILING
     def cents(value):
         return float(Decimal(str(value)).quantize(Decimal(".01"), rounding=ROUND_CEILING))
-    total = float(sum(holdings.values()) + new_cash)
-    cash = float(holdings.get("CASH", 0) + new_cash)
-    if not quotes or set(quotes) != set(TICKERS) or any(not math.isfinite(v) or v <= 0 for v in quotes.values()):
-        return {"ready": False, "reason": "缺少未調整的收盤參考價，請在下方輸入六檔參考價格；不以調整後行情試算股數。"}
-    cash_floor = min(total, max(reserved, total * weights["CASH"]))
-    budget = max(0.0, cash - cash_floor)
-    rows, skipped = [], []
-    cost_total = spent_total = 0.0
-    for ticker in sorted(TICKERS, key=lambda t: (-max(total * weights[t] - holdings.get(t, 0), 0), t)):
+    if not quotes or set(quotes)!=set(TICKERS) or any(not math.isfinite(v) or v<=0 for v in quotes.values()):
+        return {"ready": False, "reason": "缺少六檔未調整收盤參考價，請在下方填寫；調整後行情只用於計算報酬，不能拿來估算股數。"}
+    budget = max(0., new_funding-reserved)
+    total = float(sum(holdings.values())+budget)
+    initial = budget
+    rows, skipped, warnings = [], [], []
+    spent_total = cost_total = 0.
+    for ticker in sorted(TICKERS, key=lambda t: (-max(total*weights[t]-holdings.get(t,0),0),t)):
         price = float(quotes[ticker])
-        target = max(total * weights[ticker] - holdings.get(ticker, 0), 0)
-        effective = price * (1 + config["slippage_rate"])
-        ceiling = min(target, max(total * 0.40 - holdings.get(ticker, 0), 0))
-        shares = math.floor(min(ceiling, max(budget - config["minimum_commission"], 0)) / effective)
-        def amounts(quantity):
-            trade = cents(quantity * price)
-            fee = cents(max(trade * config["commission_rate"], config["minimum_commission"])) if quantity else 0.0
-            slip = cents(trade * config["slippage_rate"]) if quantity else 0.0
-            return trade, fee, slip
-        trade, fee, slip = amounts(shares)
-        if trade + fee + slip > budget + 1e-8:
-            shares = max(0, math.floor((budget - fee - .02) / effective))
-            trade, fee, slip = amounts(shares)
-        if shares and (fee + slip) / trade > config["max_trade_cost_ratio"]:
-            skipped.append(ticker + "：金額小、估計費用超過交易額 1%，先累積資金")
+        target = max(total*weights[ticker]-holdings.get(ticker,0),0)
+        effective = price*(1+config["slippage_rate"])
+        ceiling = min(target, max(total*.4-holdings.get(ticker,0),0))
+        shares = math.floor(min(ceiling,max(budget-config["minimum_commission"],0))/effective)
+        def amounts(q):
+            trade = cents(q*price)
+            fee = cents(max(trade*config["commission_rate"],config["minimum_commission"])) if q else 0.
+            slip = cents(trade*config["slippage_rate"]) if q else 0.
+            return trade,fee,slip
+        trade,fee,slip = amounts(shares)
+        if trade+fee+slip > budget+1e-8:
+            shares = max(0,math.floor((budget-fee-.02)/effective))
+            trade,fee,slip = amounts(shares)
+        if shares and (fee+slip)/trade>config["max_trade_cost_ratio"]:
+            skipped.append(ticker+"：費用超過交易額 1%，待累積足夠資金再投入")
             shares = 0
-            trade, fee, slip = amounts(0)
+            trade,fee,slip = amounts(0)
         if shares:
-            spent = trade + fee + slip
-            if spent > budget + 1e-8:
-                raise RuntimeError("股數試算超過現金預算")
+            spent = trade+fee+slip
+            if spent>budget+1e-8:
+                raise RuntimeError("股數試算超過投入預算")
             budget -= spent
             spent_total += spent
-            cost_total += fee + slip
-            rows.append({"ticker": ticker, "price": price, "shares": shares, "lots": shares // 1000,
-                         "odd_shares": shares % 1000, "trade": trade, "fee": fee, "slippage": slip,
-                         "total": spent})
-        elif target > .01 and not any(message.startswith(ticker + "：") for message in skipped):
-            skipped.append(ticker + "：目標金額或可用現金不足以支付一股與費用，保留現金")
-    warnings = []
-    if cash < cash_floor:
-        warnings.append("既有現金不足以保留目標用途；此表不自動賣出持倉，請先核對資金來源與調整金額。")
-    if any(holdings.get(t, 0) > total * .4 + .01 for t in TICKERS):
-        warnings.append("既有單檔持倉超過 40%；新增買入表不代表原持倉已符合限制。")
-    if total > 0 and not rows and cash >= cash_floor and all(holdings.get(t, 0) >= total * weights[t] - .01 for t in TICKERS):
-        warnings.append("目前 ETF 金額已達目標，這次可維持持倉，不需要新增買入。")
-    return {"ready": True, "rows": rows, "skipped": skipped, "warnings": warnings,
-            "cash_before": cash, "cash_after": cash - spent_total, "cost": cost_total,
-            "spent": spent_total, "cash_floor": cash_floor, "total": total}
+            cost_total += fee+slip
+            rows.append({"ticker":ticker,"price":price,"shares":shares,"lots":shares//1000,
+                         "odd_shares":shares%1000,"trade":trade,"fee":fee,"slippage":slip,"total":spent})
+        elif target>.01 and not any(x.startswith(ticker+"：") for x in skipped):
+            skipped.append(ticker+"：可用金額不足一股與費用，列入未投入餘額")
+    if any(holdings.get(t,0)>total*.4+.01 for t in TICKERS):
+        warnings.append("既有單檔持倉超過 40%；本表只新增買入，需另檢視賣出調整表。")
+    return {"ready":True,"rows":rows,"skipped":skipped,"warnings":warnings,"budget":initial,
+            "uninvested":max(0.,initial-spent_total),"cost":cost_total,"spent":spent_total,"total":total}
 
 
 def _summary(points):
-    equity = np.array([point["value"] for point in points])
-    elapsed = (pd.Timestamp(points[-1]["date"]) - pd.Timestamp(points[0]["date"])).days
-    return {"total_return": float(equity[-1] - 1),
-            "annual_return": float(equity[-1] ** (365.25 / elapsed) - 1) if elapsed else None,
-            "max_drawdown": float((equity / np.maximum.accumulate(equity) - 1).min())}
+    equity = np.array([p["value"] for p in points])
+    elapsed = (pd.Timestamp(points[-1]["date"])-pd.Timestamp(points[0]["date"])).days
+    return {"total_return":float(equity[-1]-1),"annual_return":float(equity[-1]**(365.25/elapsed)-1) if elapsed else None,
+            "max_drawdown":float((equity/np.maximum.accumulate(equity)-1).min())}
 
 
 def backtest_walk_forward(returns, profile, cap, frequency_months, config):
-    if frequency_months not in (3, 6, 12):
-        raise ValueError("再平衡頻率不正確")
-    # Require at least 60 out-of-sample returns to avoid reporting a tiny backtest.
-    if len(returns) < LOOKBACK + 60:
+    if frequency_months not in (3,6,12):
+        raise ValueError("檢視頻率不正確")
+    if len(returns)<LOOKBACK+60:
         return None
-    cash_return = (1 + config["risk_free_rate"]) ** (1 / TRADING_DAYS) - 1
-    values = np.r_[np.zeros(len(TICKERS)), 1.0]
-    baseline = values.copy()
-    start = returns.index[LOOKBACK - 1]
-    points = [{"date": start.strftime("%Y-%m-%d"), "value": 1.0, "benchmark": 1.0}]
+    values = np.zeros(6)
+    baseline = np.zeros(6)
+    start = returns.index[LOOKBACK-1]
+    points = [{"date":start.strftime("%Y-%m-%d"),"value":1.,"benchmark":1.}]
     next_date = start
     rebalances = 0
-    cumulative_cost = 0.0
-    for i in range(LOOKBACK, len(returns)):
+    cumulative_cost = 0.
+    for i in range(LOOKBACK,len(returns)):
         current = returns.index[i]
-        if current >= next_date:
-            # The order uses data through the PREVIOUS day; today's return is unseen.
-            _, covariance, _, posterior = estimates(returns.iloc[i - LOOKBACK:i], config)
-            weights = allocate(posterior, covariance, profile, cap, config)
-            total = float(values.sum())
-            target = total * weights
-            cost = trade_cost(values, target, config)
+        if current>=next_date:
+            _,covariance,_,posterior = estimates(returns.iloc[i-LOOKBACK:i],config)
+            previous = values/values.sum() if values.sum()>0 else None
+            weights = allocate(posterior,covariance,profile,cap,config,previous)
+            def transact(current_values,w):
+                total = float(current_values.sum()) if rebalances else 1.
+                net = total
+                for _ in range(100):
+                    updated = total-trade_cost(current_values,net*w,config)
+                    if abs(updated-net)<1e-12:
+                        net=updated
+                        break
+                    net=updated
+                if net<=0:
+                    raise RuntimeError("回測成本耗盡資產")
+                return net*w,total-net
+            values,cost = transact(values,weights)
+            baseline,_ = transact(baseline,np.full(6,1/6))
             cumulative_cost += cost
-            values = (total - cost) * weights
-            base_total = float(baseline.sum())
-            baseline_weights = np.r_[np.full(len(TICKERS), (1 - weights[-1]) / len(TICKERS)), weights[-1]]
-            base_cost = trade_cost(baseline, base_total * baseline_weights, config)
-            baseline = (base_total - base_cost) * baseline_weights
             rebalances += 1
-            # Keep the calendar anchored; delayed sessions don't shift all future dates.
-            next_date = start + pd.DateOffset(months=frequency_months * rebalances)
-        daily = np.r_[returns.iloc[i].to_numpy(), cash_return]
-        values *= 1 + daily
-        baseline *= 1 + daily
-        points.append({"date": current.strftime("%Y-%m-%d"), "value": float(values.sum()),
-                       "benchmark": float(baseline.sum())})
-    benchmark_points = [{"date": point["date"], "value": point["benchmark"]} for point in points]
-    return {"start": points[0]["date"], "end": points[-1]["date"], **_summary(points),
-            "benchmark": _summary(benchmark_points), "rebalances": rebalances,
-            "cost_fraction": cumulative_cost, "frequency_months": frequency_months, "points": points}
+            next_date = start+pd.DateOffset(months=frequency_months*rebalances)
+        daily = returns.iloc[i].reindex(TICKERS).to_numpy()
+        values *= 1+daily
+        baseline *= 1+daily
+        points.append({"date":current.strftime("%Y-%m-%d"),"value":float(values.sum()),"benchmark":float(baseline.sum())})
+    bp = [{"date":p["date"],"value":p["benchmark"]} for p in points]
+    return {"start":points[0]["date"],"end":points[-1]["date"],**_summary(points),"benchmark":_summary(bp),
+            "rebalances":rebalances,"cost_fraction":cumulative_cost,"frequency_months":frequency_months,"points":points}
 
 
 def analyze_snapshot(snapshot, profile, cap, frequency, config):
-    if isinstance(profile, dict) and profile["cash"] >= 1 - 1e-12:
-        return cash_analysis(snapshot, "本次資金優先安排現金、預備金與還款，不需要估計 ETF 報酬。")
-    return {"portfolio": portfolio_for_window(snapshot.returns, profile, cap, config),
-            "backtest": backtest_walk_forward(snapshot.returns, profile, cap, frequency, config),
-            "data_as_of": snapshot.as_of, "data_version": snapshot.version, "market_available": True}
+    return {"portfolio":portfolio_for_window(snapshot.returns,profile,cap,config),
+            "backtest":backtest_walk_forward(snapshot.returns,profile,cap,frequency,config),
+            "data_as_of":snapshot.as_of,"data_version":snapshot.version,"market_available":True}
 
 
-def cash_analysis(snapshot=None, reason="行情尚未就緒，本次提供現金與資金用途建議，更新行情後可重新評估。"):
-    return {"portfolio": {"name": "現金與儲蓄優先", "weights": dict.fromkeys(TICKERS, 0.0) | {"CASH": 1.0},
-                           "return": None, "vol": 0.0, "equity_weight": 0.0, "estimation_start": None},
-            "backtest": None, "data_as_of": snapshot.as_of if snapshot else None,
-            "data_version": snapshot.version if snapshot else None,
-            "market_available": False, "reason": reason}
+def unavailable_analysis(reason, snapshot=None):
+    return {"portfolio":{"weights":{}},"backtest":None,"market_available":False,"reason":reason,
+            "data_as_of":snapshot.as_of if snapshot else None,"data_version":snapshot.version if snapshot else None}
 
 
 def report_images(analysis, dimensions):
@@ -429,7 +448,7 @@ def report_images(analysis, dimensions):
     def start(width, height):
         return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><rect width="100%" height="100%" fill="#FAF8F5"/><g font-family="Microsoft JhengHei,Arial,sans-serif" fill="#3F3437">'
     images = {}
-    if analysis:
+    if analysis and analysis["market_available"]:
         svg = start(760, 310)
         angle = -90.0
         for i, (ticker, weight) in enumerate(analysis["portfolio"]["weights"].items()):
@@ -443,7 +462,7 @@ def report_images(analysis, dimensions):
                 else:
                     svg += f'<path d="M165,153 L{x1:.4f},{y1:.4f} A110,110 0 {int(weight > .5)},1 {x2:.4f},{y2:.4f} Z" fill="{palette[i]}"/>'
             angle += weight * 360
-            label = ASSETS[ticker]["name"] if ticker in ASSETS else "現金 / 存款"
+            label = ASSETS[ticker]["name"] if ticker in ASSETS else ticker
             svg += f'<rect x="340" y="{28+i*36}" width="12" height="12" rx="3" fill="{palette[i]}"/><text x="365" y="{40+i*36}" font-size="14">{escape(label)} · {weight*100:.2f}%</text>'
         svg += '<circle cx="165" cy="153" r="66" fill="#FAF8F5"/><text x="165" y="150" text-anchor="middle" font-size="17">個人化配置</text><text x="165" y="175" text-anchor="middle" font-size="23" fill="#6F3040">100%</text></g></svg>'
         images["allocation"] = embed(svg)
