@@ -2,7 +2,7 @@ name: Update ETF Prices
 
 on:
   schedule:
-    # UTC 10:00 約為台灣時間 18:00（台股收盤後）
+    # 週一至週五 UTC 10:00（約台灣時間 18:00）
     - cron: "0 10 * * 1-5"
   workflow_dispatch:
 
@@ -22,17 +22,16 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Download candidate prices
+      - name: Download prices to temp file
         run: |
           END_DATE=$(date -u -d "+1 day" +%F)
-          python update_data.py --start 2019-01-01 --end "$END_DATE" --output data/prices_candidate.csv
+          python update_data.py --start 2019-01-01 --end "$END_DATE" --output data/prices_candidate.csv --force
 
-      - name: Validate and promote prices.csv
+      - name: Validate and overwrite data/prices.csv
         run: |
           python - <<'EOF'
           from pathlib import Path
           import shutil
-          import pandas as pd
           import market_data
 
           candidate = Path("data/prices_candidate.csv")
@@ -42,19 +41,20 @@ jobs:
           if target.exists():
               shutil.copy2(target, backup)
           try:
-              shutil.copy2(candidate, target)
+              candidate.replace(target)
               prices = market_data.load_prices()
               info = market_data.data_info(prices)
               print("Updated:", info["start"], "to", info["end"], "rows:", info["count"])
+          except Exception:
+              if backup.exists():
+                  backup.replace(target)
+              raise
           finally:
               candidate.unlink(missing_ok=True)
-              if backup.exists():
-                  if not target.exists():
-                      shutil.copy2(backup, target)
-                  backup.unlink(missing_ok=True)
+              backup.unlink(missing_ok=True)
           EOF
 
-      - name: Commit if changed
+      - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -62,6 +62,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No price changes."
           else
-            git commit -m "chore: update ETF prices"
+            git commit -m "chore: update data/prices.csv"
             git push
           fi
