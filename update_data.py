@@ -31,7 +31,7 @@ def extract_adjusted(downloaded, today):
         raise DataUnavailable("有 ETF 下載失敗，保留舊行情")
     last_dates = [prices[ticker].last_valid_index() for ticker in TICKERS]
     if len(set(last_dates)) != 1:
-        raise DataUnavailable("六檔 ETF 最新交易日不一致，保留舊行情")
+        raise DataUnavailable("八檔 ETF 最新交易日不一致，保留舊行情")
     complete = prices.dropna(how="any")
     if len(complete) / len(prices) < 0.95:
         raise DataUnavailable("缺漏交易日超過 5%，保留舊行情")
@@ -39,8 +39,6 @@ def extract_adjusted(downloaded, today):
     missing = partial.isna()
     exclusions = []
     if missing.any().any():
-        # A split may suspend one ETF while the other five trade. Only accept
-        # omissions corroborated by that SAME asset's corporate action.
         if "Stock Splits" not in downloaded.columns.get_level_values(0):
             raise DataUnavailable("有交易日只缺部分 ETF，且沒有企業行動佐證；保留舊行情")
         splits = downloaded["Stock Splits"].reindex(index=partial.index, columns=TICKERS).fillna(0)
