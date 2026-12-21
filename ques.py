@@ -196,3 +196,130 @@ def evaluate_questionnaire(form, *, funding_amount=None):
         profile = "moderate"
 
     policy = personalized_policy(answers, traditional, behavior, surplus_rate,
+                                 emergency_months, payment_rate, debt_ratio, profile)
+    if follow_ups["fu_loss"] == "protect" or follow_ups["fu_behavior"] == "cautious":
+        s = min(policy["personal_score"], 0.15)
+        policy.update(personal_score=s, equity_cap=0.20 + 0.60 * s,
+                      aversion=22.0 - 19.0 * s, volatility_target=0.035 + 0.13 * s)
+    elif follow_ups["fu_loss"] == "limited" or follow_ups["fu_behavior"] == "small":
+        s = min(policy["personal_score"], 0.40)
+        policy.update(personal_score=s, equity_cap=0.20 + 0.60 * s,
+                      aversion=22.0 - 19.0 * s, volatility_target=0.035 + 0.13 * s)
+
+    if conditions["fu_debt"] and debt_amount <= 0 or checks["confirm_debt"]:
+        concerns.append("負債餘額尚不清楚；ETF 比例仍提供參考，買入前請查清負債與可投入金額")
+    total_funding = investment if funding_amount is None else funding_amount
+    funding = funding_recommendation(total_funding, emergency_gap, future_gap, debt_amount, max(-surplus, 0) * 3)
+    steps = [
+        "核對生活、近期支出與還款用途，僅以剩餘資金投入 ETF。",
+        "先看八檔 ETF 的比例與風險，再核對股價、費用與整數股數。",
+    ]
+    if funding["investable"] <= 0:
+        steps.append("本次新增資金沒有可投入餘額；仍提供 ETF 比例供規劃，待有可承受損失的資金再買入。")
+    if follow_ups["fu_reserve"] == "gradual":
+        steps.append(f"每月可先用結餘 {max(surplus, 0):,.0f} 元補預備金；補足後重新評估。")
+    if follow_ups["fu_support"] == "support":
+        steps.append("請把確定可取得的固定支援重新填入收入，再評估可投入金額。")
+    if conditions["fu_debt"]:
+        steps.append("向金融機構確認高利負債餘額及提前清償費用，再決定執行順序。")
+    effects = {
+        "fu_short": "沿用用錢期限；短期 ETF 可能虧損，不能保證本金。",
+        "fu_loss": "承受不了損失或只接受小幅波動時降低風險參數；全 ETF 能達到的最低波動另列於報告。",
+        "fu_behavior": "謹慎或小額投入時降低風險參數；不把主觀焦慮轉成市場報酬預測。",
+        "fu_support": "先核對生活資金；未確認的支援不當作新增投入。",
+        "fu_reserve": "預備金差額安排於投資範圍之外，不加入 ETF 配置權重。",
+        "fu_debt": "預留高利負債用途；未知餘額不虛構數字，仍提供 ETF 比例。",
+    }
+    for detail in follow_up_details:
+        detail["effect"] = next(effects[x["field"]] for x in FOLLOW_UPS if x["title"] == detail["question"])
+
+    goal_label = form.get("goal_label", "growth").strip() or "growth"
+    goal_labels = {"growth": "資產增值", "retirement": "退休準備", "education": "教育／購屋準備", "income": "收益規劃"}
+    if goal_label not in goal_labels:
+        raise QuestionnaireError("目標選項不正確")
+    monthly_requested = number_from_form(form, "monthly_contribution", optional=True)
+    goal_amount = number_from_form(form, "goal_amount", optional=True)
+    try:
+        simulation_years = int(form.get("simulation_years", "10") or "10")
+    except (ValueError, TypeError) as exc:
+        raise QuestionnaireError("模擬年數需為 1～30 年整數") from exc
+    if not 1 <= simulation_years <= 30:
+        raise QuestionnaireError("模擬年數需為 1～30 年整數")
+    monthly_available = max(surplus, 0.0)
+    if emergency_gap > 0 or future_gap > 0 or debt_amount > 0 or form["high_interest_debt"] == "yes" or checks["confirm_debt"]:
+        monthly_available = 0.0
+    monthly_effective = min(monthly_requested, monthly_available)
+    if monthly_effective < monthly_requested:
+        warnings.append(f"每月預計投入 {monthly_requested:,.0f} 元超過目前可用額；模擬採 {monthly_effective:,.0f} 元。生活用途、預備金缺口或高利負債未處理時不假設每月投入。")
+    if simulation_years > 1 and answers["tr_3"] == 1:
+        concerns.append("用錢期限一年內，但情境模擬超過一年；模擬只作長期比較，不更改你的短期風險限制。")
+    simulation = {
+        "goal_label": goal_label, "goal_name": goal_labels[goal_label], "goal_amount": goal_amount,
+        "monthly_requested": monthly_requested, "monthly_effective": monthly_effective,
+        "years": simulation_years,
+    }
+    return {
+        "score": score, "profile": profile, "investment_amount": investment,
+        "allocation_concerns": concerns, "financial_warnings": warnings,
+        "funding": funding, "simulation": simulation,
+        "follow_ups": follow_ups, "follow_up_details": follow_up_details,
+        "confirmations": confirmations,
+        "high_interest_amount": debt_amount, "next_steps": steps,
+        "monthly_surplus": surplus, "monthly_need": need, "emergency_months": emergency_months,
+        "emergency_gap": emergency_gap, "emergency_target": emergency_target, "future_gap": future_gap,
+        "capacity_score": capacity, "tolerance_score": tolerance,
+        "dimensions": [traditional, behavior, capacity], "remarks": remarks,
+        "policy": policy, "answers": answers, "money": money, "behavior_details": behavior_details,
+        "type_reason": "採風險意願與財務承受能力加權評分，再依投資期限、追問與資金用途調整。所有有效問卷均提供 ETF 比例，另說明實際可投入金額與風險限制。",
+        "dimension_details": [
+            {"label": "風險偏好", "score": traditional, "explanation": "五題每題 0–3 分，加總除以 15，再乘 100。年齡不單獨決定類型。"},
+            {"label": "行為反應", "score": behavior, "explanation": "三題每題 0–3 分，加總除以 9，再乘 100。文字補充不影響分數。"},
+            {"label": "財務承受能力", "score": capacity, "explanation": "依現金流（40%）、預備金（35%）及負債（25%）加權計算。"},
+        ],
+    }
+
+
+def funding_recommendation(investment, emergency_gap, future_gap, debt_amount, living_gap):
+    remaining = investment
+    rows = []
+    for label, need in (("三個月收支缺口", living_gap), ("一年內大額支出", future_gap),
+                        ("補足緊急預備金", emergency_gap), ("高利負債還款預留", debt_amount)):
+        amount = min(remaining, need)
+        if need > 0:
+            rows.append({"label": label, "need": need, "amount": amount, "gap": need - amount})
+        remaining -= amount
+    investable = remaining
+    rows.append({"label": "可投入 ETF 的新增餘額", "need": remaining, "amount": remaining, "gap": 0.0})
+    return {"total": investment, "rows": rows, "investable": investable, "reserved": investment - investable}
+
+
+def personalized_policy(answers, traditional, behavior, surplus_rate, emergency_months,
+                        payment_rate, debt_ratio, profile):
+    def clip(value):
+        return min(1.0, max(0.0, value))
+    horizon = {1: 0.15, 2: 0.45, 3: 0.75, 4: 1.0}[answers["tr_3"]]
+    loss = {1: 0.05, 2: 0.45, 3: 0.75, 4: 1.0}[answers["tr_5"]]
+    goal = {1: 0.05, 2: 0.50, 3: 0.85, 4: 1.0}[answers["tr_4"]]
+    weakest_behavior = min((answers[f"be_choice_{i}"] - 1) / 3 for i in (1, 2, 3))
+    willingness = 0.6 * min(traditional / 100, behavior / 100, horizon, loss, goal) + 0.4 * max(
+        traditional / 100, behavior / 100, weakest_behavior
+    )
+    components = {
+        "cashflow": clip(surplus_rate / 0.25 if surplus_rate > 0 else 0.1),
+        "emergency": clip(emergency_months / 6.0),
+        "payments": clip(1.0 - payment_rate / 0.70),
+        "debt": clip(1.0 / (1.0 + debt_ratio / 1.20)),
+    }
+    capacity = 0.5 * min(components.values()) + 0.5 * (sum(components.values()) / len(components))
+    class_band = {"conservative": (0.0, 0.45), "moderate": (0.35, 0.75), "aggressive": (0.60, 1.0)}[profile]
+    personal = clip(min(max(0.5 * willingness + 0.5 * capacity, class_band[0]), class_band[1]))
+    return {
+        "name": {"conservative": "保守型 ETF", "moderate": "穩健型 ETF", "aggressive": "成長型 ETF"}[profile],
+        "personal_score": float(personal),
+        "willingness": float(willingness),
+        "capacity": float(capacity),
+        "components": components,
+        "equity_cap": float(0.20 + 0.60 * personal),
+        "aversion": float(22.0 - 19.0 * personal),
+        "volatility_target": float(0.035 + 0.13 * personal),
+    }
