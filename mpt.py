@@ -39,8 +39,9 @@ MODEL_CONFIG = {
     "covariance_shrinkage": 0.15, "tau": 0.05,
     "commission_rate": 0.001425, "slippage_rate": 0.0005,
     "sell_tax_rate": 0.001, "minimum_commission": 20.0, "views": [],
+    "max_trade_cost_ratio": 0.01,
 }
-MODEL_VERSION = "personalized-2.0"
+MODEL_VERSION = "personalized-4.0"
 
 
 def load_config():
@@ -69,14 +70,27 @@ class Snapshot:
     returns: pd.DataFrame
     version: str
     as_of: str
+    execution_prices: dict | None = None
 
 
 def validate_prices(prices, *, today=None, require_fresh=True):
     today = today or today_taipei()
     if not isinstance(prices, pd.DataFrame) or prices.empty:
         raise DataUnavailable("行情來源沒有回傳資料")
-    if set(prices.columns) != set(TICKERS) or prices.columns.has_duplicates:
+    quote_columns = {"Close_" + ticker for ticker in TICKERS}
+    if (not set(TICKERS).issubset(prices.columns) or set(prices.columns) - set(TICKERS) - quote_columns
+            or prices.columns.has_duplicates):
         raise DataUnavailable("行情必須完整包含設定的六檔 ETF")
+    quotes = prices.filter(items=["Close_" + ticker for ticker in TICKERS]).copy()
+    if not quotes.empty:
+        if set(quotes.columns) != quote_columns:
+            raise DataUnavailable("收盤參考價格必須包含完整六檔 ETF")
+        try:
+            values = quotes.apply(pd.to_numeric, errors="raise").to_numpy(dtype=float)
+        except (ValueError, TypeError) as exc:
+            raise DataUnavailable("收盤參考價格格式不正確") from exc
+        if not np.isfinite(values).all() or (values <= 0).any():
+            raise DataUnavailable("收盤參考價格必須大於零且沒有缺值")
     prices = prices.reindex(columns=TICKERS).copy()
     try:
         index = pd.DatetimeIndex(pd.to_datetime(prices.index, format="ISO8601", errors="raise"))
@@ -107,6 +121,11 @@ def validate_prices(prices, *, today=None, require_fresh=True):
         raise DataUnavailable("報酬率包含無效數值")
     if (returns.abs() > 0.50).any().any():
         raise DataUnavailable("單日漲跌超過 50%，請先確認拆分、配息與資料品質")
+    if not quotes.empty:
+        quotes.index = pd.DatetimeIndex(pd.to_datetime(quotes.index)).tz_localize(None).normalize()
+        latest = quotes.loc[prices.index[-1]]
+        prices.attrs["execution_prices"] = {t: float(latest["Close_" + t]) for t in TICKERS}
+        prices.attrs["execution_frame"] = quotes.reindex(prices.index)
     return prices
 
 
@@ -118,7 +137,8 @@ def load_snapshot(*, require_fresh=True, today=None):
         raise DataUnavailable("無法讀取行情，請管理者執行 update_data.py") from exc
     prices = validate_prices(prices, today=today, require_fresh=require_fresh)
     return Snapshot(prices, prices.pct_change(fill_method=None).iloc[1:],
-                    hashlib.sha256(payload).hexdigest(), prices.index[-1].strftime("%Y-%m-%d"))
+                    hashlib.sha256(payload).hexdigest(), prices.index[-1].strftime("%Y-%m-%d"),
+                    prices.attrs.get("execution_prices"))
 """Constrained allocation and walk-forward simulation, using simple returns."""
 import numpy as np
 import pandas as pd
@@ -167,6 +187,8 @@ def allocate(expected, covariance, profile, cap, config):
         raise ValueError("配置設定不正確")
     policy = profile if isinstance(profile, dict) else PROFILES[profile]
     invested = 1 - policy["cash"]
+    if invested <= 1e-12:
+        return np.r_[np.zeros(len(TICKERS)), 1.0]
     # A feasible deterministic starting point: spread the equity sleeve, then bond and gold.
     start = np.zeros(len(TICKERS))
     start[EQUITY_INDICES] = policy["equity_cap"] / len(EQUITY_INDICES)
@@ -273,6 +295,63 @@ def rebalance_plan(holdings, new_cash, weights, config):
     return {"rows": rows, "total": available, "net": net, "cost": cost, "unaffordable": False}
 
 
+def purchase_plan(holdings, new_cash, weights, quotes, reserved, config):
+    """Whole-share, buy-only illustration; prices are never adjusted-return prices."""
+    import math
+    from decimal import Decimal, ROUND_CEILING
+    def cents(value):
+        return float(Decimal(str(value)).quantize(Decimal(".01"), rounding=ROUND_CEILING))
+    total = float(sum(holdings.values()) + new_cash)
+    cash = float(holdings.get("CASH", 0) + new_cash)
+    if not quotes or set(quotes) != set(TICKERS) or any(not math.isfinite(v) or v <= 0 for v in quotes.values()):
+        return {"ready": False, "reason": "缺少未調整的收盤參考價，請在下方輸入六檔參考價格；不以調整後行情試算股數。"}
+    cash_floor = min(total, max(reserved, total * weights["CASH"]))
+    budget = max(0.0, cash - cash_floor)
+    rows, skipped = [], []
+    cost_total = spent_total = 0.0
+    for ticker in sorted(TICKERS, key=lambda t: (-max(total * weights[t] - holdings.get(t, 0), 0), t)):
+        price = float(quotes[ticker])
+        target = max(total * weights[ticker] - holdings.get(ticker, 0), 0)
+        effective = price * (1 + config["slippage_rate"])
+        ceiling = min(target, max(total * 0.40 - holdings.get(ticker, 0), 0))
+        shares = math.floor(min(ceiling, max(budget - config["minimum_commission"], 0)) / effective)
+        def amounts(quantity):
+            trade = cents(quantity * price)
+            fee = cents(max(trade * config["commission_rate"], config["minimum_commission"])) if quantity else 0.0
+            slip = cents(trade * config["slippage_rate"]) if quantity else 0.0
+            return trade, fee, slip
+        trade, fee, slip = amounts(shares)
+        if trade + fee + slip > budget + 1e-8:
+            shares = max(0, math.floor((budget - fee - .02) / effective))
+            trade, fee, slip = amounts(shares)
+        if shares and (fee + slip) / trade > config["max_trade_cost_ratio"]:
+            skipped.append(ticker + "：金額小、估計費用超過交易額 1%，先累積資金")
+            shares = 0
+            trade, fee, slip = amounts(0)
+        if shares:
+            spent = trade + fee + slip
+            if spent > budget + 1e-8:
+                raise RuntimeError("股數試算超過現金預算")
+            budget -= spent
+            spent_total += spent
+            cost_total += fee + slip
+            rows.append({"ticker": ticker, "price": price, "shares": shares, "lots": shares // 1000,
+                         "odd_shares": shares % 1000, "trade": trade, "fee": fee, "slippage": slip,
+                         "total": spent})
+        elif target > .01 and not any(message.startswith(ticker + "：") for message in skipped):
+            skipped.append(ticker + "：目標金額或可用現金不足以支付一股與費用，保留現金")
+    warnings = []
+    if cash < cash_floor:
+        warnings.append("既有現金不足以保留目標用途；此表不自動賣出持倉，請先核對資金來源與調整金額。")
+    if any(holdings.get(t, 0) > total * .4 + .01 for t in TICKERS):
+        warnings.append("既有單檔持倉超過 40%；新增買入表不代表原持倉已符合限制。")
+    if total > 0 and not rows and cash >= cash_floor and all(holdings.get(t, 0) >= total * weights[t] - .01 for t in TICKERS):
+        warnings.append("目前 ETF 金額已達目標，這次可維持持倉，不需要新增買入。")
+    return {"ready": True, "rows": rows, "skipped": skipped, "warnings": warnings,
+            "cash_before": cash, "cash_after": cash - spent_total, "cost": cost_total,
+            "spent": spent_total, "cash_floor": cash_floor, "total": total}
+
+
 def _summary(points):
     equity = np.array([point["value"] for point in points])
     elapsed = (pd.Timestamp(points[-1]["date"]) - pd.Timestamp(points[0]["date"])).days
@@ -325,9 +404,19 @@ def backtest_walk_forward(returns, profile, cap, frequency_months, config):
 
 
 def analyze_snapshot(snapshot, profile, cap, frequency, config):
+    if isinstance(profile, dict) and profile["cash"] >= 1 - 1e-12:
+        return cash_analysis(snapshot, "本次資金優先安排現金、預備金與還款，不需要估計 ETF 報酬。")
     return {"portfolio": portfolio_for_window(snapshot.returns, profile, cap, config),
             "backtest": backtest_walk_forward(snapshot.returns, profile, cap, frequency, config),
-            "data_as_of": snapshot.as_of, "data_version": snapshot.version}
+            "data_as_of": snapshot.as_of, "data_version": snapshot.version, "market_available": True}
+
+
+def cash_analysis(snapshot=None, reason="行情尚未就緒，本次提供現金與資金用途建議，更新行情後可重新評估。"):
+    return {"portfolio": {"name": "現金與儲蓄優先", "weights": dict.fromkeys(TICKERS, 0.0) | {"CASH": 1.0},
+                           "return": None, "vol": 0.0, "equity_weight": 0.0, "estimation_start": None},
+            "backtest": None, "data_as_of": snapshot.as_of if snapshot else None,
+            "data_version": snapshot.version if snapshot else None,
+            "market_available": False, "reason": reason}
 
 
 def report_images(analysis, dimensions):
@@ -349,9 +438,12 @@ def report_images(analysis, dimensions):
                 end_theta = np.deg2rad(angle + weight * 360)
                 x1, y1 = 165 + 110 * np.cos(theta), 153 + 110 * np.sin(theta)
                 x2, y2 = 165 + 110 * np.cos(end_theta), 153 + 110 * np.sin(end_theta)
-                svg += f'<path d="M165,153 L{x1:.4f},{y1:.4f} A110,110 0 {int(weight > .5)},1 {x2:.4f},{y2:.4f} Z" fill="{palette[i]}"/>'
+                if weight >= 1 - 1e-9:
+                    svg += f'<path d="M165,43 A110,110 0 1,1 165,263 A110,110 0 1,1 165,43 Z" fill="{palette[i]}"/>'
+                else:
+                    svg += f'<path d="M165,153 L{x1:.4f},{y1:.4f} A110,110 0 {int(weight > .5)},1 {x2:.4f},{y2:.4f} Z" fill="{palette[i]}"/>'
             angle += weight * 360
-            label = ASSETS[ticker]["name"] if ticker in ASSETS else "現金 / 低波動資金"
+            label = ASSETS[ticker]["name"] if ticker in ASSETS else "現金 / 存款"
             svg += f'<rect x="340" y="{28+i*36}" width="12" height="12" rx="3" fill="{palette[i]}"/><text x="365" y="{40+i*36}" font-size="14">{escape(label)} · {weight*100:.2f}%</text>'
         svg += '<circle cx="165" cy="153" r="66" fill="#FAF8F5"/><text x="165" y="150" text-anchor="middle" font-size="17">個人化配置</text><text x="165" y="175" text-anchor="middle" font-size="23" fill="#6F3040">100%</text></g></svg>'
         images["allocation"] = embed(svg)

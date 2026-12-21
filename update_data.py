@@ -51,6 +51,14 @@ def extract_adjusted(downloaded, today):
                                "assets": list(missing.columns[missing.loc[timestamp]]),
                                "reason": "missing price on source-reported split date"})
     validated = validate_prices(complete, today=today)
+    if "Close" in downloaded.columns.get_level_values(0):
+        closes = downloaded["Close"].reindex(columns=TICKERS).copy()
+        closes.index = pd.DatetimeIndex(pd.to_datetime(closes.index)).tz_localize(None).normalize()
+        closes = closes.reindex(validated.index)
+        closes.columns = ["Close_" + t for t in TICKERS]
+        combined = pd.concat([validated, closes], axis=1)
+        validate_prices(combined, today=today)
+        validated = combined
     validated.attrs["excluded_split_sessions"] = exclusions
     return validated
 

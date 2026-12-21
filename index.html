@@ -1,0 +1,562 @@
+{% macro follow_ups(section) %}
+{% for question in follow_up_questions if question.section == section %}
+<fieldset class="follow-up mt-6 rounded-2xl border border-[#E5DDDA] bg-white/30 p-5" data-follow-up="{{ question.field }}">
+<legend class="text-sm font-semibold text-[#6F3040]">{{ question.title }}</legend>
+<div class="mt-3 grid gap-3 sm:grid-cols-2">{% for value, label in question.choices %}<label class="group cursor-pointer"><input type="radio" name="{{ question.field }}" value="{{ value }}" class="peer sr-only" {% if values.get(question.field) == value %}checked{% endif %}><span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">{{ label }}</span></label>{% endfor %}</div>
+{% if question.field == 'fu_debt' %}<label class="mt-4 block text-sm text-[#3F3437]">其中高利負債餘額（元）<input type="number" name="fu_debt_amount" min="0" max="1000000000000" step="0.01" placeholder="不確定可留空，先依總負債預留" value="{{ values.get('fu_debt_amount','') }}" class="mt-2 block w-full rounded-xl border border-[#E5DDDA] p-3"></label>{% endif %}
+</fieldset>
+{% endfor %}{% endmacro %}
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="透過三個面向了解你的投資風險承受度與財務準備度。">
+    <title>投資評估問卷｜ROBO-ADVISOR</title>
+    <style>
+*,::before,::after{box-sizing:border-box;border-width:0;border-style:solid;border-color:#E5DDDA}html{line-height:1.5;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft JhengHei",sans-serif}body{margin:0}h1,h2,h3,h4,p,fieldset,figure{margin:0}h1,h2,h3,h4{font-size:inherit;font-weight:inherit}fieldset{padding:0;min-width:0}legend{padding:0}a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit;color:inherit;line-height:inherit;margin:0;padding:0}button{cursor:pointer;background:transparent}button:disabled{opacity:.6;cursor:wait}input[type=radio]{accent-color:#6F3040}textarea{resize:vertical}img,canvas{display:block;max-width:100%;height:auto}table{border-collapse:collapse}th{text-align:inherit}ul{margin:0;padding:0;list-style:none}[hidden]{display:none!important}::placeholder{color:#9BA1A0}
+.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.backdrop-blur{backdrop-filter:blur(8px)}
+.bg-\[\#3F3437\]{background-color:#3F3437}
+.bg-\[\#6F3040\]{background-color:#6F3040}
+.bg-\[\#C48678\]{background-color:#C48678}
+.bg-\[\#E5DDDA\]{background-color:#E5DDDA}
+.bg-\[\#EDE9E5\]{background-color:#EDE9E5}
+.bg-\[\#FAF8F5\]{background-color:#FAF8F5}
+.bg-\[\#FAF8F5\]\/95{background-color:#FAF8F5f2}
+.bg-\[\#FFF5E8\]{background-color:#FFF5E8}
+.bg-transparent{background-color:transparent}
+.bg-white{background-color:#fff}
+.bg-white\/30{background-color:#ffffff4d}
+.bg-white\/70{background-color:#ffffffb3}
+.block{display:block}
+.border{border-width:1px}
+.border-\[\#C48678\]{border-color:#C48678}
+.border-\[\#D8B482\]{border-color:#D8B482}
+.border-\[\#E5DDDA\]{border-color:#E5DDDA}
+.border-b{border-bottom-width:1px}
+.border-l-2{border-left-width:2px}
+.border-t{border-top-width:1px}
+.border-t-2{border-top-width:2px}
+.break-all{word-break:break-all}
+.break-words{overflow-wrap:break-word}
+.cursor-pointer{cursor:pointer}
+.flex{display:flex}
+.flex-col{flex-direction:column}
+.flex-wrap{flex-wrap:wrap}
+.focus-within\:bg-white\/30:focus-within{background-color:#ffffff4d}
+.focus-within\:border-\[\#8C7851\]:focus-within{border-color:#8C7851}
+.focus\:bg-\[\#3F3437\]:focus{background-color:#3F3437}
+.focus\:bg-white\/60:focus{background-color:#ffffff99}
+.focus\:border-\[\#758B78\]:focus{border-color:#758B78}
+.focus\:fixed:focus{position:fixed}
+.focus\:font-semibold:focus{font-weight:600}
+.focus\:left-4:focus{left:1rem}
+.focus\:not-sr-only:focus{position:static;width:auto;height:auto;padding:0;margin:0;overflow:visible;clip:auto;white-space:normal}
+.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}
+.focus\:px-5:focus{padding-left:1.25rem;padding-right:1.25rem}
+.focus\:py-3:focus{padding-top:0.75rem;padding-bottom:0.75rem}
+.focus\:ring-4:focus{box-shadow:0 0 0 4px var(--ring-color,#ead5cf)}
+.focus\:ring-\[\#ead5cf\]:focus{--ring-color:#ead5cf}
+.focus\:rounded-full:focus{border-radius:9999px}
+.focus\:text-sm:focus{font-size:.875rem;line-height:1.25rem}
+.focus\:text-white:focus{color:#fff}
+.focus\:top-4:focus{top:1rem}
+.focus\:z-50:focus{z-index:50}
+.font-bold{font-weight:700}
+.font-light{font-weight:300}
+.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.font-normal{font-weight:400}
+.font-semibold{font-weight:600}
+.gap-10{gap:2.5rem}
+.gap-3{gap:0.75rem}
+.gap-4{gap:1rem}
+.gap-5{gap:1.25rem}
+.gap-6{gap:1.5rem}
+.grid{display:grid}
+.group:hover .group-hover\:border-\[\#C48678\]{border-color:#C48678}
+.h-1\.5{height:0.375rem}
+.h-2{height:0.5rem}
+.h-\[320px\]{height:320px}
+.h-full{height:100%}
+.hidden{display:none}
+.hover\:-translate-y-0\.5:hover{transform:translateY(-.125rem)}
+.hover\:bg-\[\#6F3040\]:hover{background-color:#6F3040}
+.inline-flex{display:inline-flex}
+.items-baseline{align-items:baseline}
+.items-center{align-items:center}
+.items-end{align-items:flex-end}
+.items-start{align-items:flex-start}
+.items-stretch{align-items:stretch}
+.justify-between{justify-content:space-between}
+.justify-center{justify-content:center}
+.leading-5{line-height:1.25rem}
+.leading-6{line-height:1.5rem}
+.leading-7{line-height:1.75rem}
+.leading-8{line-height:2rem}
+.leading-\[1\.1\]{line-height:1.1}
+.leading-none{line-height:1}
+.leading-tight{line-height:1.25}
+.list-disc{list-style-type:disc}
+.max-w-2xl{max-width:42rem}
+.max-w-3xl{max-width:48rem}
+.max-w-4xl{max-width:56rem}
+.max-w-6xl{max-width:72rem}
+.max-w-lg{max-width:32rem}
+.max-w-md{max-width:28rem}
+.max-w-xs{max-width:20rem}
+.mb-10{margin-bottom:2.5rem}
+.mb-2{margin-bottom:0.5rem}
+.mb-5{margin-bottom:1.25rem}
+.min-h-12{min-height:3rem}
+.min-h-14{min-height:3.5rem}
+.min-w-\[540px\]{min-width:540px}
+.min-w-\[620px\]{min-width:620px}
+.ml-1{margin-left:0.25rem}
+.ml-2{margin-left:0.5rem}
+.mt-1{margin-top:0.25rem}
+.mt-2{margin-top:0.5rem}
+.mt-3{margin-top:0.75rem}
+.mt-4{margin-top:1rem}
+.mt-5{margin-top:1.25rem}
+.mt-6{margin-top:1.5rem}
+.mt-7{margin-top:1.75rem}
+.mt-8{margin-top:2rem}
+.mx-auto{margin-left:auto;margin-right:auto}
+.outline-none{outline:2px solid transparent;outline-offset:2px}
+.overflow-hidden{overflow:hidden}
+.overflow-x-auto{overflow-x:auto}
+.p-3{padding:0.75rem}
+.p-4{padding:1rem}
+.p-5{padding:1.25rem}
+.pb-20{padding-bottom:5rem}
+.peer:checked ~ .peer-checked\:bg-\[\#F5E9E5\]{background-color:#F5E9E5}
+.peer:checked ~ .peer-checked\:border-\[\#C48678\]{border-color:#C48678}
+.peer:focus-visible ~ .peer-focus-visible\:ring-4{box-shadow:0 0 0 4px var(--ring-color,#ead5cf)}
+.peer:focus-visible ~ .peer-focus-visible\:ring-\[\#ead5cf\]{--ring-color:#ead5cf}
+.pl-5{padding-left:1.25rem}
+.pl-6{padding-left:1.5rem}
+.placeholder\:text-\[\#9BA1A0\]::placeholder{color:#9BA1A0}
+.pt-4{padding-top:1rem}
+.pt-8{padding-top:2rem}
+.px-4{padding-left:1rem;padding-right:1rem}
+.px-6{padding-left:1.5rem;padding-right:1.5rem}
+.px-8{padding-left:2rem;padding-right:2rem}
+.py-10{padding-top:2.5rem;padding-bottom:2.5rem}
+.py-12{padding-top:3rem;padding-bottom:3rem}
+.py-14{padding-top:3.5rem;padding-bottom:3.5rem}
+.py-16{padding-top:4rem;padding-bottom:4rem}
+.py-3{padding-top:0.75rem;padding-bottom:0.75rem}
+.py-4{padding-top:1rem;padding-bottom:1rem}
+.py-5{padding-top:1.25rem;padding-bottom:1.25rem}
+.py-8{padding-top:2rem;padding-bottom:2rem}
+.resize-y{resize:vertical}
+.rounded-2xl{border-radius:1rem}
+.rounded-3xl{border-radius:1.5rem}
+.rounded-full{border-radius:9999px}
+.rounded-xl{border-radius:.75rem}
+.shadow-\[0_10px_24px_rgba\(63\,52\,55\,0\.16\)\]{box-shadow:0 10px 24px rgba(63,52,55,0.16)}
+.shrink-0{flex-shrink:0}
+.space-y-10 > :not([hidden]) ~ :not([hidden]){margin-top:2.5rem;margin-bottom:0}
+.space-y-2 > :not([hidden]) ~ :not([hidden]){margin-top:0.5rem;margin-bottom:0}
+.space-y-3 > :not([hidden]) ~ :not([hidden]){margin-top:0.75rem;margin-bottom:0}
+.space-y-5 > :not([hidden]) ~ :not([hidden]){margin-top:1.25rem;margin-bottom:0}
+.space-y-7 > :not([hidden]) ~ :not([hidden]){margin-top:1.75rem;margin-bottom:0}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}
+.sticky{position:sticky}
+.text-2xl{font-size:1.5rem;line-height:2rem}
+.text-3xl{font-size:1.875rem;line-height:2.25rem}
+.text-4xl{font-size:2.25rem;line-height:2.5rem}
+.text-5xl{font-size:3rem;line-height:1}
+.text-\[\#263B50\]{color:#263B50}
+.text-\[\#3F3437\]{color:#3F3437}
+.text-\[\#40576B\]{color:#40576B}
+.text-\[\#674B2C\]{color:#674B2C}
+.text-\[\#6F3040\]{color:#6F3040}
+.text-\[\#716040\]{color:#716040}
+.text-\[\#758B78\]{color:#758B78}
+.text-\[\#786F70\]{color:#786F70}
+.text-\[\#849294\]{color:#849294}
+.text-\[\#8C7851\]{color:#8C7851}
+.text-\[\#9BA1A0\]{color:#9BA1A0}
+.text-\[\#9BAE91\]{color:#9BAE91}
+.text-\[\#C48678\]{color:#C48678}
+.text-base{font-size:1rem;line-height:1.5rem}
+.text-left{text-align:left}
+.text-lg{font-size:1.125rem;line-height:1.75rem}
+.text-right{text-align:right}
+.text-sm{font-size:.875rem;line-height:1.25rem}
+.text-white{color:#fff}
+.text-xl{font-size:1.25rem;line-height:1.75rem}
+.text-xs{font-size:.75rem;line-height:1rem}
+.top-0{top:0}
+.tracking-\[-0\.03em\]{letter-spacing:-0.03em}
+.tracking-\[0\.04em\]{letter-spacing:0.04em}
+.tracking-\[0\.06em\]{letter-spacing:0.06em}
+.tracking-\[0\.08em\]{letter-spacing:0.08em}
+.tracking-\[0\.12em\]{letter-spacing:0.12em}
+.tracking-\[0\.16em\]{letter-spacing:0.16em}
+.tracking-\[0\.18em\]{letter-spacing:0.18em}
+.tracking-\[0\.1em\]{letter-spacing:0.1em}
+.tracking-\[0\.24em\]{letter-spacing:0.24em}
+.tracking-tight{letter-spacing:-.025em}
+.tracking-widest{letter-spacing:.1em}
+.transition{transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s,transform .15s}
+.w-full{width:100%}
+.whitespace-pre-wrap{white-space:pre-wrap}
+.z-20{z-index:20}
+@media(min-width:640px){.sm\:block{display:block}}
+@media(min-width:640px){.sm\:col-span-2{grid-column:span 2 / span 2}}
+@media(min-width:640px){.sm\:flex-row{flex-direction:row}}
+@media(min-width:640px){.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:640px){.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:640px){.sm\:hidden{display:none}}
+@media(min-width:640px){.sm\:items-center{align-items:center}}
+@media(min-width:640px){.sm\:justify-between{justify-content:space-between}}
+@media(min-width:640px){.sm\:p-8{padding:2rem}}
+@media(min-width:640px){.sm\:py-20{padding-top:5rem;padding-bottom:5rem}}
+@media(min-width:640px){.sm\:shrink-0{flex-shrink:0}}
+@media(min-width:640px){.sm\:text-4xl{font-size:2.25rem;line-height:2.5rem}}
+@media(min-width:640px){.sm\:text-5xl{font-size:3rem;line-height:1}}
+@media(min-width:640px){.sm\:text-6xl{font-size:3.75rem;line-height:1}}
+@media(min-width:640px){.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}}
+@media(min-width:1024px){.lg\:gap-16{gap:4rem}}
+@media(min-width:1024px){.lg\:grid-cols-\[1fr_auto\]{grid-template-columns:1fr auto}}
+@media(min-width:1024px){.lg\:items-end{align-items:flex-end}}
+@media(min-width:1024px){.lg\:mb-1{margin-bottom:0.25rem}}
+@media(min-width:1024px){.lg\:mb-2{margin-bottom:0.5rem}}
+@media(min-width:1024px){.lg\:min-w-\[250px\]{min-width:250px}}
+@media(min-width:1024px){.lg\:pb-24{padding-bottom:6rem}}
+@media(min-width:1024px){.lg\:px-8{padding-left:2rem;padding-right:2rem}}
+@media(min-width:1024px){.lg\:py-16{padding-top:4rem;padding-bottom:4rem}}
+@media(min-width:1024px){.lg\:text-7xl{font-size:4.5rem;line-height:1}}
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        ::selection {
+            background: #ead5cf;
+            color: #3F3437;
+        }
+
+        :focus-visible {
+            outline: 3px solid #C48678;
+            outline-offset: 3px;
+        }
+    </style>
+</head>
+
+<body class="bg-[#FAF8F5] text-[#786F70] antialiased">
+    <a href="#questionnaire" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#3F3437] focus:px-5 focus:py-3 focus:text-sm focus:font-semibold focus:text-white">跳至問卷內容</a>
+
+    <header class="border-b border-[#E5DDDA] bg-[#FAF8F5]/95 backdrop-blur">
+        <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-5 lg:px-8">
+            <a href="/" class="text-xs font-semibold tracking-[0.18em] text-[#263B50]">ROBO-ADVISOR</a>
+            <a href="/reports" class="text-xs font-semibold text-[#6F3040]">查看已保存的報告 →</a>
+        </div>
+    </header>
+
+    <main class="mx-auto max-w-6xl px-6 pb-20 lg:px-8 lg:pb-24">
+        <section class="grid gap-10 border-b border-[#E5DDDA] py-16 sm:py-20 lg:grid-cols-[1fr_auto] lg:items-end lg:gap-16">
+            <div class="space-y-7">
+                <p class="text-xs font-bold tracking-[0.24em] text-[#3F3437]">INVESTMENT ASSESSMENT</p>
+                <h1 class="max-w-3xl text-5xl font-semibold leading-[1.1] tracking-[0.06em] text-[#3F3437] sm:text-6xl lg:text-7xl">投資評估<br class="hidden sm:block">問卷</h1>
+                <p class="max-w-2xl text-base leading-8 tracking-[0.08em] text-[#786F70] sm:text-lg">用幾個簡單問題整理你的風險偏好、投資習慣與財務準備，讓投資規劃更貼近現在的你。</p>
+            </div>
+            <div class="flex items-end gap-5 border-l-2 border-[#C48678] pl-5 lg:mb-2">
+                <div>
+                    <p class="text-3xl font-light leading-none text-[#C48678]">01—03</p>
+                    <p class="mt-2 text-xs tracking-[0.1em] text-[#849294]">三個面向，建立完整輪廓</p>
+                </div>
+            </div>
+        </section>
+
+        <div id="questionnaire" class="mx-auto max-w-4xl">
+            <form action="/analyze" method="POST" id="assessment-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><noscript><p class="mt-5 text-sm leading-7">目前未啟用 JavaScript；追問全部列出，可只回答適用的問題。未填追問時仍提供較保守的建議。</p></noscript>
+                {% if error %}<div id="form-error" tabindex="-1" role="alert" class="mt-8 rounded-2xl border border-[#D8B482] bg-[#FFF5E8] p-5 text-sm leading-7 text-[#674B2C]">{{ error }}<br>已保留你填寫的內容，請修正後再送出。</div>{% endif %}
+                <div class="no-print sticky top-0 z-20 mt-6 border-b border-[#E5DDDA] bg-[#FAF8F5]/95 py-3 backdrop-blur"><p class="text-xs text-[#849294]">填寫進度 <span id="progress-label">0%</span></p><div class="mt-2 h-1.5 rounded-full bg-[#E5DDDA]"><div id="progress-bar" class="h-full rounded-full bg-[#C48678]" style="width:0%"></div></div></div>
+                <section class="border-b border-[#E5DDDA] py-14 lg:py-16" aria-labelledby="traditional-heading">
+                    <div class="mb-10 flex items-start gap-5">
+                        <p class="hidden text-5xl font-light leading-none text-[#C48678] sm:block" aria-hidden="true">01</p>
+                        <div>
+                            <p class="mb-2 text-xs font-semibold tracking-[0.16em] text-[#C48678] sm:hidden">SECTION 01</p>
+                            <h2 id="traditional-heading" class="text-3xl font-bold tracking-[-0.03em] text-[#6F3040] sm:text-4xl">傳統風險評估</h2>
+                            <p class="mt-3 max-w-2xl text-sm leading-7 text-[#849294]">先從你的年齡、資產狀況與投資目標，了解可以承受多少市場波動。</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <fieldset class="border-t border-[#E5DDDA] py-8">
+                            <legend class="mb-5 text-base font-bold leading-7 text-[#3F3437]">您的年齡區間為何？</legend>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <label class="group cursor-pointer">
+                                    <input type="radio" name="tr_1" value="5" required class="peer sr-only" {% if values.get('tr_1')=='5' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] bg-transparent px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">未滿 18 歲</span>
+                                </label>
+                                <label class="group cursor-pointer">
+                                    <input type="radio" name="tr_1" value="4" class="peer sr-only" {% if values.get('tr_1')=='4' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] bg-transparent px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">18–30 歲</span>
+                                </label>
+                                <label class="group cursor-pointer">
+                                    <input type="radio" name="tr_1" value="3" class="peer sr-only" {% if values.get('tr_1')=='3' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] bg-transparent px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">31–50 歲</span>
+                                </label>
+                                <label class="group cursor-pointer">
+                                    <input type="radio" name="tr_1" value="2" class="peer sr-only" {% if values.get('tr_1')=='2' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] bg-transparent px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">51–65 歲</span>
+                                </label>
+                                <label class="group cursor-pointer sm:col-span-2">
+                                    <input type="radio" name="tr_1" value="1" class="peer sr-only" {% if values.get('tr_1')=='1' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] bg-transparent px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">66 歲以上</span>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="border-t border-[#E5DDDA] py-8">
+                            <legend class="mb-5 text-base font-bold leading-7 text-[#3F3437]">您的主要收入與資產狀況為何？</legend>
+                            <div class="space-y-3">
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_2" value="4" required class="peer sr-only" {% if values.get('tr_2')=='4' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">收入高且穩定，資產充裕</span>
+                                </label>
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_2" value="3" class="peer sr-only" {% if values.get('tr_2')=='3' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">收入穩定，擁有儲蓄或固定資產</span>
+                                </label>
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_2" value="2" class="peer sr-only" {% if values.get('tr_2')=='2' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">收入波動較大，例如接案或佣金收入</span>
+                                </label>
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_2" value="1" class="peer sr-only" {% if values.get('tr_2')=='1' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">無固定收入，主要依靠退休金或積蓄</span>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="border-t border-[#E5DDDA] py-8">
+                            <legend class="mb-5 text-base font-semibold leading-7 text-[#3F3437]">您預計此筆資金可以持續投資的時間是多久？</legend>
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <label class="group cursor-pointer">
+                                    <input type="radio" name="tr_3" value="1" required class="peer sr-only" {% if values.get('tr_3')=='1' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">1 年以下</span>
+                                </label>
+                                <label class="group cursor-pointer">
+                                    <input type="radio" name="tr_3" value="2" class="peer sr-only" {% if values.get('tr_3')=='2' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">1～3 年</span>
+                                </label>
+                                <label class="group cursor-pointer">
+                                    <input type="radio" name="tr_3" value="3" class="peer sr-only" {% if values.get('tr_3')=='3' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">3～5 年</span>
+                                </label>
+                                <label class="group cursor-pointer">
+                                    <input type="radio" name="tr_3" value="4" class="peer sr-only" {% if values.get('tr_3')=='4' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">5 年以上</span>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="border-t border-[#E5DDDA] py-8">
+                            <legend class="mb-5 text-base font-semibold leading-7 text-[#3F3437]">本次投資最主要的財務目標為何？</legend>
+                            <div class="space-y-3">
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_4" value="1" required class="peer sr-only" {% if values.get('tr_4')=='1' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-start rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm leading-6 transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">本金保值：重視本金安全，資金不希望承受損失</span>
+                                </label>
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_4" value="2" class="peer sr-only" {% if values.get('tr_4')=='2' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-start rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm leading-6 transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">穩健收益：希望資產平穩成長，並獲得穩定的定期配息</span>
+                                </label>
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_4" value="3" class="peer sr-only" {% if values.get('tr_4')=='3' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-start rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm leading-6 transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">資本成長：願意承擔適度市場波動，追求超越大盤的長期資本增值</span>
+                                </label>
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_4" value="4" class="peer sr-only" {% if values.get('tr_4')=='4' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-start rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm leading-6 transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">高額回報：追求資產快速翻倍與極致資本利得，不在乎短期劇烈波動</span>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="border-t border-[#E5DDDA] py-8">
+                            <legend class="mb-5 text-base font-semibold leading-7 text-[#3F3437]">若遭遇市場劇烈修正，您能承受的最大年虧損率為何？</legend>
+                            <div class="space-y-3">
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_5" value="1" required class="peer sr-only" {% if values.get('tr_5')=='1' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-start rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm leading-6 transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">完全不能接受任何虧損（虧損上限 0%）</span>
+                                </label>
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_5" value="2" class="peer sr-only" {% if values.get('tr_5')=='2' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-start rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm leading-6 transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">可接受 5%～10% 以內的微幅跌幅</span>
+                                </label>
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_5" value="3" class="peer sr-only" {% if values.get('tr_5')=='3' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-start rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm leading-6 transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">可接受 10%～25% 的中度跌幅</span>
+                                </label>
+                                <label class="group block cursor-pointer">
+                                    <input type="radio" name="tr_5" value="4" class="peer sr-only" {% if values.get('tr_5')=='4' %}checked{% endif %}>
+                                    <span class="flex min-h-12 items-start rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm leading-6 transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">可承受 25% 以上甚至 50% 的高度劇烈波動</span>
+                                </label>
+                            </div>
+                        </fieldset>
+                    </div>
+                {{ follow_ups('traditional') }}
+                </section>
+
+                <section class="border-b border-[#E5DDDA] py-14 lg:py-16" aria-labelledby="behavior-heading">
+                    <div class="mb-10 flex items-start gap-5">
+                        <p class="hidden text-5xl font-light leading-none text-[#9BAE91] sm:block" aria-hidden="true">02</p>
+                        <div>
+                            <p class="mb-2 text-xs font-semibold tracking-[0.16em] text-[#758B78] sm:hidden">SECTION 02</p>
+                            <h2 id="behavior-heading" class="text-3xl font-bold tracking-[-0.03em] text-[#758B78] sm:text-4xl">行為與情緒評估</h2>
+                            <p class="mt-3 max-w-2xl text-sm leading-7 text-[#849294]">沒有標準答案，請用最接近真實反應的方式描述你的想法。</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-10">
+                        <div>
+                            <label for="be_1" class="block text-base font-semibold leading-7 text-[#3F3437]">如果投資組合在一個月內下跌 20%，你會怎麼做？為什麼？</label>
+                            <div class="mt-4 grid gap-3 sm:grid-cols-2">{% for value,label in behavior_choices['be_1'] %}<label class="group cursor-pointer"><input type="radio" name="be_choice_1" value="{{ value }}" required class="peer sr-only" {% if values.get('be_choice_1') == value|string %}checked{% endif %}><span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">{{ label }}</span></label>{% endfor %}</div><p class="mt-3 text-xs leading-6 text-[#849294]">請選擇最接近真實反應的選項，下方可補充原因；文字不影響分數。</p>
+                            <textarea id="be_1" name="be_1" rows="4" maxlength="1000" class="mt-4 block w-full resize-y rounded-2xl border border-[#E5DDDA] bg-white/30 px-4 py-3 text-sm leading-7 text-[#40576B] placeholder:text-[#9BA1A0] focus:border-[#758B78] focus:bg-white/60 focus:outline-none" placeholder="請描述你會停損、觀望或逢低加碼，以及當下的心情。">{{ values.get('be_1', '') }}</textarea>
+                        </div>
+                        <div>
+                            <label for="be_2" class="block text-base font-semibold leading-7 text-[#3F3437]">最近市場波動很大，你目前對自己的投資有什麼感受？</label>
+                            <div class="mt-4 grid gap-3 sm:grid-cols-2">{% for value,label in behavior_choices['be_2'] %}<label class="group cursor-pointer"><input type="radio" name="be_choice_2" value="{{ value }}" required class="peer sr-only" {% if values.get('be_choice_2') == value|string %}checked{% endif %}><span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">{{ label }}</span></label>{% endfor %}</div><p class="mt-3 text-xs leading-6 text-[#849294]">請選擇最接近真實反應的選項，下方可補充原因；文字不影響分數。</p>
+                            <textarea id="be_2" name="be_2" rows="4" maxlength="1000" class="mt-4 block w-full resize-y rounded-2xl border border-[#E5DDDA] bg-white/30 px-4 py-3 text-sm leading-7 text-[#40576B] placeholder:text-[#9BA1A0] focus:border-[#758B78] focus:bg-white/60 focus:outline-none" placeholder="例如：焦慮不安、冷靜觀察，或是充滿期待。">{{ values.get('be_2', '') }}</textarea>
+                        </div>
+                        <div>
+                            <label for="be_3" class="block text-base font-semibold leading-7 text-[#3F3437]">朋友靠 AI 股票賺了 30%，而你的投資只有 5%，你會怎麼做？</label>
+                            <div class="mt-4 grid gap-3 sm:grid-cols-2">{% for value,label in behavior_choices['be_3'] %}<label class="group cursor-pointer"><input type="radio" name="be_choice_3" value="{{ value }}" required class="peer sr-only" {% if values.get('be_choice_3') == value|string %}checked{% endif %}><span class="flex min-h-12 items-center rounded-2xl border border-[#E5DDDA] px-4 py-3 text-sm transition group-hover:border-[#C48678] peer-checked:border-[#C48678] peer-checked:bg-[#F5E9E5] peer-focus-visible:ring-4 peer-focus-visible:ring-[#ead5cf]">{{ label }}</span></label>{% endfor %}</div><p class="mt-3 text-xs leading-6 text-[#849294]">請選擇最接近真實反應的選項，下方可補充原因；文字不影響分數。</p>
+                            <textarea id="be_3" name="be_3" rows="4" maxlength="1000" class="mt-4 block w-full resize-y rounded-2xl border border-[#E5DDDA] bg-white/30 px-4 py-3 text-sm leading-7 text-[#40576B] placeholder:text-[#9BA1A0] focus:border-[#758B78] focus:bg-white/60 focus:outline-none" placeholder="請說明你是否會改變策略追高，或堅持原有的投資規劃。">{{ values.get('be_3', '') }}</textarea>
+                        </div>
+                    </div>
+                {{ follow_ups('behavior') }}
+                </section>
+
+                <section class="border-b border-[#E5DDDA] py-14 lg:py-16" aria-labelledby="financial-heading">
+                    <div class="mb-10 flex items-start gap-5">
+                        <p class="hidden text-5xl font-light leading-none text-[#8C7851] sm:block" aria-hidden="true">03</p>
+                        <div>
+                            <p class="mb-2 text-xs font-semibold tracking-[0.16em] text-[#716040] sm:hidden">SECTION 03</p>
+                            <h2 id="financial-heading" class="text-3xl font-bold tracking-[-0.03em] text-[#716040] sm:text-4xl">財務條件評估</h2>
+                            <p class="mt-3 max-w-2xl text-sm leading-7 text-[#849294]">填入金額估算現金流與安全緩衝。生活支出不含另填的還款；預備金、近期支出準備金、新增現金不可重複計算。</p>
+                        </div>
+                    </div>
+
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <div class="rounded-2xl border border-[#E5DDDA] p-5 transition focus-within:border-[#8C7851] focus-within:bg-white/30">
+                            <label for="ca_1" class="block text-sm font-semibold leading-6 text-[#3F3437]">平均每月稅後總收入</label>
+                            <div class="mt-3 flex items-center gap-3 border-b border-[#E5DDDA] focus-within:border-[#8C7851]">
+                                <input type="number" id="ca_1" name="ca_1" min="0" required inputmode="decimal" placeholder="例如：80000" class="w-full bg-transparent py-3 text-[#3F3437] outline-none placeholder:text-[#9BA1A0]" step="0.01" max="1000000000000" value="{{ values.get('ca_1','') }}">
+                                <span class="shrink-0 text-sm text-[#786F70]">元／月</span>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-[#E5DDDA] p-5 transition focus-within:border-[#8C7851] focus-within:bg-white/30">
+                            <label for="ca_2" class="block text-sm font-semibold leading-6 text-[#3F3437]">平均每月必要生活總支出</label>
+                            <div class="mt-3 flex items-center gap-3 border-b border-[#E5DDDA] focus-within:border-[#8C7851]">
+                                <input type="number" id="ca_2" name="ca_2" min="0" required inputmode="decimal" placeholder="例如：35000" class="w-full bg-transparent py-3 text-[#3F3437] outline-none placeholder:text-[#9BA1A0]" step="0.01" max="1000000000000" value="{{ values.get('ca_2','') }}">
+                                <span class="shrink-0 text-sm text-[#786F70]">元／月</span>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-[#E5DDDA] p-5 transition focus-within:border-[#8C7851] focus-within:bg-white/30">
+                            <label for="ca_3" class="block text-sm font-semibold leading-6 text-[#3F3437]">預留的緊急預備金（現金／活存）</label>
+                            <div class="mt-3 flex items-center gap-3 border-b border-[#E5DDDA] focus-within:border-[#8C7851]">
+                                <input type="number" id="ca_3" name="ca_3" min="0" required inputmode="decimal" placeholder="例如：200000" class="w-full bg-transparent py-3 text-[#3F3437] outline-none placeholder:text-[#9BA1A0]" step="0.01" max="1000000000000" value="{{ values.get('ca_3','') }}">
+                                <span class="shrink-0 text-sm text-[#786F70]">元</span>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-[#E5DDDA] p-5 transition focus-within:border-[#8C7851] focus-within:bg-white/30">
+                            <label for="ca_4" class="block text-sm font-semibold leading-6 text-[#3F3437]">本次可規劃的現金金額</label>
+                            <div class="mt-3 flex items-center gap-3 border-b border-[#E5DDDA] focus-within:border-[#8C7851]">
+                                <input type="number" id="ca_4" name="ca_4" min="0" required inputmode="decimal" placeholder="例如：200000" class="w-full bg-transparent py-3 text-[#3F3437] outline-none placeholder:text-[#9BA1A0]" step="0.01" max="1000000000000" value="{{ values.get('ca_4','') }}">
+                                <span class="shrink-0 text-sm text-[#786F70]">元</span>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-[#E5DDDA] p-5 transition focus-within:border-[#8C7851] focus-within:bg-white/30">
+                            <label for="ca_5" class="block text-sm font-semibold leading-6 text-[#3F3437]">未來一年內預計的大額資金支出</label>
+                            <p class="mt-1 text-xs leading-5 text-[#849294]">例如購屋、結婚、留學或醫療支出；沒有請填 0</p>
+                            <div class="mt-3 flex items-center gap-3 border-b border-[#E5DDDA] focus-within:border-[#8C7851]">
+                                <input type="number" id="ca_5" name="ca_5" min="0" required inputmode="decimal" placeholder="例如：300000" class="w-full bg-transparent py-3 text-[#3F3437] outline-none placeholder:text-[#9BA1A0]" step="0.01" max="1000000000000" value="{{ values.get('ca_5','') }}">
+                                <span class="shrink-0 text-sm text-[#786F70]">元</span>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-[#E5DDDA] p-5 transition focus-within:border-[#8C7851] focus-within:bg-white/30">
+                            <label for="ca_6" class="block text-sm font-semibold leading-6 text-[#3F3437]">每月固定負債／房貸</label>
+                            <div class="mt-3 flex items-center gap-3 border-b border-[#E5DDDA] focus-within:border-[#8C7851]">
+                                <input type="number" id="ca_6" name="ca_6" min="0" required inputmode="decimal" placeholder="例如：20000" class="w-full bg-transparent py-3 text-[#3F3437] outline-none placeholder:text-[#9BA1A0]" step="0.01" max="1000000000000" value="{{ values.get('ca_6','') }}">
+                                <span class="shrink-0 text-sm text-[#786F70]">元／月</span>
+                            </div>
+                        </div>
+                        <div class="rounded-2xl border border-[#E5DDDA] p-5 transition focus-within:border-[#8C7851] focus-within:bg-white/30 sm:col-span-2">
+                            <label for="ca_7" class="block text-sm font-semibold leading-6 text-[#3F3437]">目前剩餘負債總額</label>
+                            <div class="mt-3 flex max-w-md items-center gap-3 border-b border-[#E5DDDA] focus-within:border-[#8C7851]">
+                                <input type="number" id="ca_7" name="ca_7" min="0" required inputmode="decimal" placeholder="例如：200000" class="w-full bg-transparent py-3 text-[#3F3437] outline-none placeholder:text-[#9BA1A0]" step="0.01" max="1000000000000" value="{{ values.get('ca_7','') }}">
+                                <span class="shrink-0 text-sm text-[#786F70]">元</span>
+                            </div>
+                        </div>
+                    </div>
+                <div id="future-reserve" class="mt-5 rounded-2xl border border-[#E5DDDA] p-5"><label for="ca_8" class="text-sm font-semibold text-[#3F3437]">已另外保留的一年內大額支出準備金</label><p class="mt-2 text-xs leading-6 text-[#849294]">不要與緊急預備金、新增投入或帳戶現金重複計算；沒有需求請填 0。</p><input type="number" id="ca_8" name="ca_8" min="0" step="0.01" max="1000000000000" class="mt-3 w-full rounded-xl border border-[#E5DDDA] bg-transparent p-3" placeholder="0" value="{{ values.get('ca_8','') }}"></div>
+                    <fieldset class="mt-6"><legend class="text-sm font-semibold text-[#3F3437]">是否有年利率 8% 以上的負債？</legend><div class="mt-3 flex gap-6"><label><input type="radio" name="high_interest_debt" value="no" required {% if values.get('high_interest_debt')=='no' %}checked{% endif %}> 沒有</label><label><input type="radio" name="high_interest_debt" value="yes" {% if values.get('high_interest_debt')=='yes' %}checked{% endif %}> 有，先評估還款</label></div></fieldset>
+                    <div class="mt-6 rounded-2xl border border-[#E5DDDA] bg-white/30 p-5" aria-live="polite"><p class="text-sm font-semibold text-[#3F3437]">你的現金流預覽</p><p id="finance-preview" class="mt-2 text-sm leading-7 text-[#786F70]">填入收入、支出與還款後，會立即顯示每月結餘和預備金目標。</p></div>
+                {{ follow_ups('financial') }}
+                </section>
+
+
+                <section id="input-checks" class="mt-6 rounded-2xl border border-[#E5DDDA] bg-white/30 p-5" aria-labelledby="input-checks-heading">
+                    <h2 id="input-checks-heading" class="text-xl font-bold text-[#6F3040]">送出前，確認資金資料</h2>
+                    <p class="mt-3 text-sm leading-7">有需要釐清的資料才會顯示下方確認；修改金額後，不適用的確認會自動隱藏。</p>
+                    <fieldset class="mt-5" data-confirm="confirm_funds"><legend class="text-sm font-semibold">新增資金是否已包含在預備金或近期支出準備金？</legend><p class="mt-2 text-xs leading-6">如果有重複，請先調整上方金額，每一筆錢只填一個用途。</p><label class="mt-3 block text-sm"><input type="checkbox" name="confirm_funds" value="separate" {% if values.get('confirm_funds') == 'separate' %}checked{% endif %}> 已核對，新增資金與其他準備金分開計算</label></fieldset>
+                    <fieldset class="mt-5" data-confirm="confirm_debt"><legend class="text-sm font-semibold">你填了還款或高利負債，但總負債為 0</legend><p class="mt-2 text-xs leading-6">請補上總餘額；若目前不清楚，可確認下方選項，先取得現金與查明負債的建議。</p><label class="mt-3 block text-sm"><input type="checkbox" name="confirm_debt" value="unknown" {% if values.get('confirm_debt') == 'unknown' %}checked{% endif %}> 餘額尚不清楚，先保留現金並確認</label></fieldset>
+                    <fieldset class="mt-5" data-confirm="confirm_income"><legend class="text-sm font-semibold">你選擇收入穩定，但月收入為 0</legend><p class="mt-2 text-xs leading-6">請核對可確定取得的收入；不要把尚未確認的收入或支援列入。</p><label class="mt-3 block text-sm"><input type="checkbox" name="confirm_income" value="zero" {% if values.get('confirm_income') == 'zero' %}checked{% endif %}> 確認目前沒有可計入的收入，以 0 評估</label></fieldset>
+                </section>
+                <footer class="flex flex-col items-stretch gap-6 py-10 sm:flex-row sm:items-center sm:justify-between">
+                    <p class="max-w-md text-sm leading-7 text-[#849294]">完成後會提供你的資金用途與配置建議；預備金不足也會有適合目前條件的安排。</p>
+                    <button type="submit" class="inline-flex min-h-14 items-center justify-center gap-4 rounded-full bg-[#3F3437] px-8 py-4 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(63,52,55,0.16)] transition hover:-translate-y-0.5 hover:bg-[#6F3040] focus:outline-none focus:ring-4 focus:ring-[#ead5cf] sm:shrink-0">開始分析 <span aria-hidden="true" class="text-lg">→</span></button>
+                </footer>
+            </form>
+
+        </div>
+    </main>
+<script nonce="{{ g.nonce }}">
+        const form=document.getElementById('assessment-form');
+        const choice=name=>form.querySelector('[name="'+name+'"]:checked')?.value;
+        const amount=id=>Number(document.getElementById(id).value)||0;
+        function update(){
+            const need=amount('ca_2')+amount('ca_6'),surplus=amount('ca_1')-need;
+            const months=choice('tr_2')&&Number(choice('tr_2'))<=2?6:3;
+            const gap=Math.max(need*months-amount('ca_3'),0);
+            const knownFinance=['ca_1','ca_2','ca_3','ca_6'].every(id=>document.getElementById(id).value.trim()!=='');
+            const active={fu_short:['1','2'].includes(choice('tr_3')),
+                fu_loss:choice('tr_4')==='1'||['1','2'].includes(choice('tr_5')),
+                fu_behavior:[1,2,3].some(i=>['1','2'].includes(choice('be_choice_'+i))),
+                fu_support:knownFinance&&surplus<=0,fu_reserve:knownFinance&&need>0&&gap>0,
+                fu_debt:choice('high_interest_debt')==='yes'};
+            form.querySelectorAll('[data-follow-up]').forEach(group=>{
+                const visible=active[group.dataset.followUp];group.hidden=!visible;
+                group.querySelectorAll('input').forEach(input=>{input.disabled=!visible;input.required=visible&&input.type==='radio';});
+            });
+            const reserve=document.getElementById('future-reserve'),reserveInput=document.getElementById('ca_8');
+            reserve.hidden=amount('ca_5')<=0;reserveInput.disabled=reserve.hidden;reserveInput.required=!reserve.hidden;
+            const confirmations={confirm_funds:amount('ca_4')>0&&(amount('ca_3')>0||amount('ca_5')>0&&amount('ca_8')>0),
+                confirm_debt:amount('ca_7')===0&&(amount('ca_6')>0||choice('high_interest_debt')==='yes'),
+                confirm_income:document.getElementById('ca_1').value.trim()!==''&&amount('ca_1')===0&&['3','4'].includes(choice('tr_2'))};
+            const checkGroups=form.querySelectorAll('[data-confirm]');
+            checkGroups.forEach(group=>{const visible=confirmations[group.dataset.confirm];group.hidden=!visible;group.querySelectorAll('input').forEach(input=>{input.disabled=!visible;input.required=visible;});});
+            document.getElementById('input-checks').hidden=![...checkGroups].some(group=>!group.hidden);
+            const fields=[...new Set([...form.querySelectorAll('[required]:not(:disabled)')].map(e=>e.name))];
+            const filled=fields.filter(name=>{const els=form.querySelectorAll('[name="'+name+'"]');return ['radio','checkbox'].includes(els[0].type)?[...els].some(e=>e.checked):els[0].value.trim()!=='';}).length;
+            const progress=Math.round(filled/Math.max(fields.length,1)*100);
+            document.getElementById('progress-label').textContent=progress+'%';document.getElementById('progress-bar').style.width=progress+'%';
+            document.getElementById('finance-preview').textContent='每月結餘 '+surplus.toLocaleString('zh-TW')+' 元 · '+months+' 個月預備金目標 '+(need*months).toLocaleString('zh-TW')+' 元 · 尚差 '+gap.toLocaleString('zh-TW')+' 元；不足也會提供資金安排建議。';
+        }
+        form.addEventListener('input',update);form.addEventListener('change',update);update();
+        form.addEventListener('submit',()=>{const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent='正在整理你的建議…';});
+        window.addEventListener('pageshow',()=>{const button=form.querySelector('button[type="submit"]');button.disabled=false;button.textContent='開始分析 →';update();});
+        document.getElementById('form-error')?.focus();
+    </script>
+</body>
+
+</html>
