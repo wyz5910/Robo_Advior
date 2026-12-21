@@ -46,4 +46,648 @@
 
     .topbar { position: sticky; top: 0; z-index: 30; background: rgba(250,248,245,.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
     .topbar-inner { max-width: 1120px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-    .brand-group { display: flex; align-items: center; gap:
+    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .brand { font-size: 12px; font-weight: 800; letter-spacing: .2em; color: #263B50; }
+    .brand-sep { color: var(--border-strong); }
+    .brand-title { font-size: 13px; font-weight: 700; color: var(--accent); }
+    .top-actions { display: flex; align-items: center; gap: 8px; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; transition: all .15s; white-space: nowrap; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-outline { border: 1px solid var(--border-strong); background: #fff; color: var(--ink); }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-ghost { color: var(--accent); padding: 8px 12px; }
+    .btn-ghost:hover { background: var(--surface-rose); }
+
+    .container { max-width: 1120px; margin: 0 auto; padding: 28px 20px 80px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow-sm); }
+    .card + .card { margin-top: 20px; }
+    .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .2em; color: var(--rose); text-transform: uppercase; }
+    .section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .section-head h2 { font-size: 20px; font-weight: 700; color: var(--ink); }
+    .section-head p { font-size: 13px; color: var(--ink-muted); margin-top: 2px; }
+
+    .report-banner { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+    .report-banner h1 { font-size: clamp(28px, 3.8vw, 38px); font-weight: 800; color: var(--accent); line-height: 1.15; margin-top: 4px; }
+    .report-banner p { font-size: 13px; color: var(--ink-muted); margin-top: 4px; }
+
+    .alert { border-radius: var(--radius-sm); padding: 14px 18px; margin-bottom: 18px; border: 1px solid var(--warn-border); background: var(--warn-bg); color: var(--warn-ink); font-size: 13px; line-height: 1.6; }
+    .alert ul { margin-top: 6px; padding-left: 18px; }
+
+    .scores-type-grid { display: grid; grid-template-columns: 1.35fr 0.9fr; gap: 20px; align-items: stretch; margin-bottom: 20px; }
+    .dim-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .dim-card { padding: 16px; border-radius: var(--radius-sm); background: #FCFBF9; border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+    .dim-label { font-size: 12px; font-weight: 700; color: var(--ink); }
+    .dim-score { font-size: 24px; font-weight: 800; color: var(--accent); margin-top: 6px; }
+    .dim-score small { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+    .dim-desc { font-size: 12px; color: var(--ink-muted); line-height: 1.5; }
+    .mini-track { height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; margin-top: 8px; }
+    .mini-fill { height: 100%; border-radius: 999px; }
+    .mini-fill-0 { background: var(--accent); }
+    .mini-fill-1 { background: var(--rose); }
+    .mini-fill-2 { background: var(--sage); }
+
+    .flow-arrow-bar { margin-top: 14px; padding: 12px 16px; border-radius: var(--radius-sm); background: var(--surface-rose); border: 1px solid #E7CECA; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+    .flow-step { display: inline-flex; align-items: center; gap: 8px; }
+    .flow-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 11px; font-weight: 700; }
+    .flow-sep { color: var(--rose); font-weight: 700; }
+
+    .type-card { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+    .type-name { font-size: clamp(26px, 3.2vw, 36px); font-weight: 800; color: var(--accent); line-height: 1.15; margin-top: 6px; }
+    .type-desc { font-size: 13px; color: var(--ink-muted); line-height: 1.6; }
+    .score-bar-wrap { padding-top: 14px; border-top: 1px solid var(--border); }
+    .score-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-bottom: 6px; }
+    .score-track { height: 7px; border-radius: 999px; background: var(--border); overflow: hidden; }
+    .score-fill { height: 100%; background: linear-gradient(90deg, var(--rose), var(--accent)); border-radius: 999px; }
+
+    .kpi-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .kpi { padding: 16px; border-radius: var(--radius-sm); background: var(--surface-soft); border: 1px solid var(--border); }
+    .kpi.primary-kpi { background: var(--surface-rose); border-color: #E2C6CD; }
+    .kpi span { display: block; font-size: 12px; color: var(--ink-soft); }
+    .kpi strong { display: block; margin-top: 6px; font-size: 21px; font-weight: 700; color: var(--accent); }
+    .kpi small { display: block; margin-top: 4px; font-size: 11px; color: var(--ink-muted); }
+    .action-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 20px; }
+    .tab-btn { padding: 9px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink-muted); transition: all .15s; }
+    .tab-btn:hover { background: var(--surface-soft); color: var(--ink); }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeIn .18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; align-items: start; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    th { text-align: left; font-size: 12px; font-weight: 700; color: var(--ink-soft); background: var(--surface-soft); padding: 11px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    td { padding: 11px 14px; font-size: 13px; border-bottom: 1px solid #F0EAE6; vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+    .num { text-align: right; white-space: nowrap; }
+    .type-tag { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: var(--surface-soft); color: var(--ink-muted); font-size: 11px; }
+    .badge-buy { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--buy-soft); color: var(--buy); font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .badge-sell { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--sell-soft); color: var(--sell); font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .badge-hold { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--surface-soft); color: var(--ink-muted); font-size: 12px; }
+
+    .rebalance-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+
+    .chart-box { border: 1px solid var(--border); border-radius: var(--radius-sm); background: #FAF8F5; padding: 16px; }
+    .chart-title { font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 10px; }
+    .donut-wrap { position: relative; height: 320px; }
+    .line-wrap { position: relative; height: 390px; }
+    .frontier-wrap { position: relative; height: 330px; }
+    .corr-wrap { position: relative; height: 340px; }
+
+    details.fold { margin-top: 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #FCFBF9; padding: 12px 16px; }
+    details.fold summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--accent); }
+
+    .detail-list { display: grid; gap: 12px; margin-bottom: 18px; }
+    .detail-item { padding: 14px 16px; border-radius: var(--radius-sm); background: #FCFBF9; border: 1px solid var(--border); }
+    .detail-item strong { display: block; font-size: 12px; color: var(--accent); margin-bottom: 4px; }
+    .detail-item p { font-size: 14px; color: var(--ink); line-height: 1.6; }
+
+    .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; color: var(--accent); word-break: break-all; }
+    .note { font-size: 12px; color: var(--ink-soft); line-height: 1.6; margin-top: 10px; }
+    .footer { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--ink-soft); }
+
+    @media (max-width: 960px) {
+      .scores-type-grid, .grid-2, .kpi-grid-4, .rebalance-strip { grid-template-columns: 1fr; }
+      .dim-cards { grid-template-columns: 1fr; }
+      .line-wrap { height: 300px; }
+    }
+    @media print {
+      body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .no-print, .topbar, .tabs { display: none !important; }
+      .container { max-width: 100%; padding: 0; }
+      .tab-panel { display: block !important; margin-top: 20px; page-break-inside: avoid; }
+      .card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <a href="/" class="brand">ROBO-ADVISOR</a>
+        <span class="brand-sep">/</span>
+        <span class="brand-title">投資分析報告</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="print-report" class="btn btn-outline">列印 / PDF</button>
+        <a href="/" class="btn btn-ghost">重新評估</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="report">
+    <section class="report-banner">
+      <div>
+        <p class="eyebrow">Investment Analysis Report</p>
+        <h1>投資分析報告</h1>
+        <p>主配置以 Black-Litterman（BL）為準；歷史回測與相關性熱力圖置於下方分頁供檢視。</p>
+      </div>
+      <span class="mono">行情區間 {{ r.data.start }} ～ {{ r.data.end }}</span>
+    </section>
+
+    {% if r.profile.allocation_blockers or r.profile.warnings %}
+    <div class="alert">
+      <strong>需要留意的條件與風險限制</strong>
+      <ul>
+        {% for blocker in r.profile.allocation_blockers %}<li>{{ blocker }}</li>{% endfor %}
+        {% for warning in r.profile.warnings %}<li>{{ warning }}</li>{% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <section class="scores-type-grid">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Scores Breakdown</p>
+            <h2>問卷各項評分</h2>
+            <p>各維度獨立分數與綜合指標推導流程（v{{ r.profile.questionnaire_version | default('1.1') }}）。</p>
+          </div>
+        </div>
+
+        <div class="dim-cards">
+          <article class="dim-card">
+            <div>
+              <div class="dim-label">風險意願</div>
+              <div class="dim-score">{{ '%.0f'|format(r.profile.tolerance_score) }} <small>/ 100</small></div>
+              <div class="mini-track"><div class="mini-fill mini-fill-0" style="width:{{ r.profile.tolerance_score }}%"></div></div>
+            </div>
+            <p class="dim-desc">依 4 題風險情境作答換算。</p>
+          </article>
+          <article class="dim-card">
+            <div>
+              <div class="dim-label">期限指標</div>
+              <div class="dim-score">{{ '%.0f'|format(r.profile.horizon_limit) }} <small>/ 100</small></div>
+              <div class="mini-track"><div class="mini-fill mini-fill-1" style="width:{{ r.profile.horizon_limit }}%"></div></div>
+            </div>
+            <p class="dim-desc">非線性期限（{{ r.profile.years }} 年；10 年滿分）。</p>
+          </article>
+          <article class="dim-card">
+            <div>
+              <div class="dim-label">現金保留指標</div>
+              <div class="dim-score">{{ '%.0f'|format(r.profile.cash_limit) }} <small>/ 100</small></div>
+              <div class="mini-track"><div class="mini-fill mini-fill-2" style="width:{{ r.profile.cash_limit }}%"></div></div>
+            </div>
+            <p class="dim-desc">{{ r.profile.reserve_months }} 個月預備金門檻對照。</p>
+          </article>
+        </div>
+
+        <div class="flow-arrow-bar">
+          <span class="flow-step"><span class="flow-badge">1</span><span>風險 <strong>{{ '%.0f'|format(r.profile.tolerance_score) }}</strong> · 期限 <strong>{{ '%.0f'|format(r.profile.horizon_limit) }}</strong> · 現金 <strong>{{ '%.0f'|format(r.profile.cash_limit) }}</strong></span></span>
+          <span class="flow-sep" aria-hidden="true">→</span>
+          <span class="flow-step"><span class="flow-badge">2</span><span>折減 <strong>{{ '%.2f'|format(r.profile.behavior_factor | default(1.0)) }}</strong> · 綜合 <strong>{{ '%.1f'|format(r.profile.score) }}</strong></span></span>
+          <span class="flow-sep" aria-hidden="true">→</span>
+          <span class="flow-step"><span class="flow-badge">3</span><span><strong>{{ r.profile.investor_type }}</strong></span></span>
+        </div>
+      </div>
+
+      <div class="card type-card">
+        <div>
+          <p class="eyebrow">Investor Profile</p>
+          <div class="type-name">{{ r.profile.investor_type }}</div>
+          <p class="type-desc">單一 ETF 上限 {{ '%.0f'|format(r.max_weight*100) }}%，風險趨避係數 {{ '%.2f'|format(r.profile.risk_aversion) }}。先保留緊急預備金與近期需求，再依 BL 後驗權重配置。</p>
+        </div>
+        <div class="score-bar-wrap">
+          <div class="score-row"><span>綜合風險指標</span><strong>{{ '%.1f'|format(r.profile.score) }} / 100</strong></div>
+          <div class="score-track"><div class="score-fill" style="width:{{ r.profile.score }}%"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="kpi-grid-4">
+        <div class="kpi primary-kpi">
+          <span>本次可投入 ETF</span>
+          <strong>{{ '{:,.0f}'.format(r.profile.investment_amount) }} 元</strong>
+          <small>可動用現金 {{ '{:,.0f}'.format(r.profile.available_cash) }} 元</small>
+        </div>
+        <div class="kpi">
+          <span>預備金目標</span>
+          <strong>{{ '{:,.0f}'.format(r.profile.emergency_reserve) }} 元</strong>
+          <small>{{ r.profile.reserve_months }} 個月必要支出</small>
+        </div>
+        <div class="kpi">
+          <span>近期需求保留</span>
+          <strong>{{ '{:,.0f}'.format(r.profile.upcoming) }} 元</strong>
+          <small>三年內大額支出</small>
+        </div>
+        <div class="kpi">
+          <span>既有持倉總值</span>
+          <strong>{{ '{:,.0f}'.format((r.rebalance_plan or {}).get('total_holdings', 0)) }} 元</strong>
+          <small>含本次總計 {{ '{:,.0f}'.format(r.current_total) }} 元</small>
+        </div>
+      </div>
+
+      <div class="action-row no-print">
+        {% if not r.profile.allocation_blockers %}
+        <form action="/trades" method="post" style="margin:0;">
+          {% for name, value in form_values %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+          <input type="hidden" name="data_sha256" value="{{ r.data.sha256 }}">
+          <input type="hidden" name="project_version" value="1.0.0">
+          <button type="submit" class="btn btn-primary">匯出交易 CSV ↓</button>
+        </form>
+        {% endif %}
+        <button type="button" id="download-settings" class="btn btn-outline">保存設定 JSON ↓</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="tabs no-print" role="tablist" aria-label="投資分析報告分頁">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">BL 配置與資金</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="execute">買入股數試算與再平衡</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="simulate">歷史回測與相關性</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="details">行為摘要與雜湊</button>
+      </div>
+
+      <div class="tab-panel active" data-panel="overview">
+        {% if not r.profile.allocation_blockers %}
+        <div class="section-head">
+          <div>
+            <h2>BL 建議權重配置</h2>
+            <p>主配置僅展示 Black-Litterman（BL）後驗權重，方便直接對照買入與再平衡。</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="chart-box">
+            <div class="chart-title">BL 目標配置比例</div>
+            <div class="donut-wrap"><canvas id="donutChart"></canvas></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>標的與類型</th><th class="num">BL 建議權重</th></tr></thead>
+              <tbody>
+                {% for ticker in r.tickers %}
+                <tr>
+                  <td><strong>{{ r.assets[ticker] }}</strong><span class="type-tag">{{ (r.asset_types or {}).get(ticker, 'ETF') }}</span></td>
+                  <td class="num"><strong>{{ '%.2f'|format(r.portfolios.BL.weights[ticker]*100) }}%</strong></td>
+                </tr>
+                {% endfor %}
+                <tr>
+                  <td><strong>投資帳戶現金</strong><span class="type-tag">零報酬現金</span></td>
+                  <td class="num"><strong>{{ '%.2f'|format(r.portfolios.BL.weights.CASH*100) }}%</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <details class="fold">
+          <summary>對照參考：MVO 權重差異</summary>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead><tr><th>標的</th><th class="num">BL</th><th class="num">MVO</th><th class="num">差異（BL - MVO）</th></tr></thead>
+              <tbody>
+                {% for ticker in r.tickers %}
+                {% set diff = (r.portfolios.BL.weights[ticker] - r.portfolios.MVO.weights[ticker]) * 100 %}
+                <tr>
+                  <td>{{ r.assets[ticker] }}</td>
+                  <td class="num">{{ '%.2f'|format(r.portfolios.BL.weights[ticker]*100) }}%</td>
+                  <td class="num">{{ '%.2f'|format(r.portfolios.MVO.weights[ticker]*100) }}%</td>
+                  <td class="num">{{ '%+.2f'|format(diff) }}%</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </details>
+        {% else %}
+        <div class="alert">目前因風險限制暫停產生 ETF 配置，請參考上方提醒事項。</div>
+        {% endif %}
+      </div>
+
+      <div class="tab-panel" data-panel="execute">
+        {% if not r.profile.allocation_blockers and r.rebalance_plan %}
+        {% set plan = r.rebalance_plan %}
+        <div class="section-head">
+          <div>
+            <h2>買入股數試算與既有持倉再平衡</h2>
+            <p>{{ plan.get("banner", "依最新參考價與 BL 目標權重試算交易金額及股數（1 張 = 1,000 股，未計入稅負與滑價）。") }}</p>
+          </div>
+        </div>
+
+        <div class="rebalance-strip">
+          <div class="kpi"><span>買入總額</span><strong>{{ '{:,.0f}'.format(plan.get("total_buy_amount", 0)) }} 元</strong></div>
+          <div class="kpi"><span>賣出再平衡總額</span><strong>{{ '{:,.0f}'.format(plan.get("total_sell_amount", 0)) }} 元</strong></div>
+          <div class="kpi"><span>預估手續費</span><strong>{{ '{:,.0f}'.format(plan.get("total_estimated_fee", 0)) }} 元</strong></div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>標的與類型</th>
+                <th class="num">參考價</th>
+                <th class="num">目前市值</th>
+                <th class="num">目標市值</th>
+                <th>操作方向</th>
+                <th>估算股數（整張 / 零股）</th>
+                <th class="num">預估手續費</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in plan.get("rows", []) %}
+              <tr>
+                <td><strong>{{ item.name }}</strong><span class="type-tag">{{ item.asset_type }}</span></td>
+                <td class="num">{{ '{:,.2f}'.format(item.price) if item.price > 0 else '—' }}</td>
+                <td class="num">{{ '{:,.0f}'.format(item.current_value) }}</td>
+                <td class="num">{{ '{:,.0f}'.format(item.target_value) }}</td>
+                <td>
+                  {% if item.action == 'buy' %}<span class="badge-buy">買入 {{ '{:+,.0f}'.format(item.difference_value) }} 元</span>
+                  {% elif item.action == 'sell_rebalance' %}<span class="badge-sell">賣出再平衡 {{ '{:,.0f}'.format(item.difference_value) }} 元</span>
+                  {% else %}<span class="badge-hold">維持</span>{% endif %}
+                </td>
+                <td>
+                  {% if item.action == 'buy' %}約買 {{ '{:,.0f}'.format(item.estimated_shares) }} 股（{{ item.whole_lots }} 張 / {{ item.odd_lot_shares }} 股）
+                  {% elif item.action == 'sell_rebalance' %}約賣 {{ '{:,.0f}'.format(item.estimated_shares) }} 股（{{ item.whole_lots }} 張 / {{ item.odd_lot_shares }} 股）
+                  {% else %}0 股{% endif %}
+                </td>
+                <td class="num">{{ '{:,.0f}'.format(item.estimated_fee) }} 元</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="alert">目前沒有可顯示的買入或再平衡試算資料。</div>
+        {% endif %}
+      </div>
+
+      <div class="tab-panel" data-panel="simulate">
+        {% if not r.profile.allocation_blockers %}
+        <div class="section-head">
+          <div>
+            <h2>歷史回測曲線</h2>
+            <p>放大顯示策略淨值走勢，對照年化報酬、波動、最大回撤與交易成本。</p>
+          </div>
+        </div>
+
+        <div class="chart-box">
+          <div class="chart-title">歷史淨值走勢（全寬檢視）</div>
+          <div class="line-wrap"><canvas id="wealthChart"></canvas></div>
+        </div>
+
+        <div class="table-wrap" style="margin-top:16px;">
+          <table>
+            <thead>
+              <tr><th>策略</th><th class="num">累積報酬</th><th class="num">年化報酬</th><th class="num">年化波動</th><th class="num">最大回撤</th><th class="num">交易成本</th></tr>
+            </thead>
+            <tbody>
+              {% for name, item in r.backtest.strategies.items() %}
+              <tr>
+                <td><strong>{{ name }}</strong></td>
+                <td class="num">{{ '%.1f'|format(item.total_return*100) }}%</td>
+                <td class="num">{{ '%.1f'|format(item.annual_return*100) }}%</td>
+                <td class="num">{{ '%.1f'|format(item.volatility*100) }}%</td>
+                <td class="num">{{ '%.1f'|format(item.max_drawdown*100) }}%</td>
+                <td class="num">{{ '{:,.0f}'.format(item.cost) }} 元</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid-2" style="margin-top:16px;">
+          <div class="chart-box">
+            <div class="chart-title">效率前緣（風險 vs 報酬）</div>
+            <div class="frontier-wrap"><canvas id="frontierChart"></canvas></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-title">資產相關性熱力圖（-1.00 ～ +1.00）</div>
+            <div class="corr-wrap"><canvas id="correlationChart" aria-label="資產相關性熱力圖"></canvas></div>
+          </div>
+        </div>
+        {% else %}
+        <div class="alert">需要可執行的資產配置才會顯示歷史回測與相關性熱力圖。</div>
+        {% endif %}
+      </div>
+
+      <div class="tab-panel" data-panel="details">
+        <div class="section-head">
+          <div>
+            <h2>行為摘要與資料雜湊</h2>
+            <p>保留你在問卷填寫的情緒與行為補充，以及本次運算所使用的資料核對碼。</p>
+          </div>
+        </div>
+        <div class="detail-list">
+          <div class="detail-item">
+            <strong>下跌 20% 時的想法與做法</strong>
+            <p>{{ r.profile.loss_text or '未填寫' }}</p>
+          </div>
+          <div class="detail-item">
+            <strong>日常波動感受</strong>
+            <p>{{ r.profile.feeling_text or '未填寫' }}</p>
+          </div>
+          <div class="detail-item">
+            <strong>看到親友報酬高於自己的想法</strong>
+            <p>{{ r.profile.peer_text or '未填寫' }}</p>
+          </div>
+        </div>
+        <div class="detail-item">
+          <strong>封存行情 SHA-256 核對碼</strong>
+          <p class="mono">{{ r.data.sha256 }}</p>
+          <p class="note">下載的 JSON 設定檔包含問卷答案與此核對碼，日後可於首頁「還原設定檔」重新核對結果。</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <p>課程模型與歷史模擬參考，非投資建議；實際交易需另計稅費、匯率與流動性。</p>
+      <a href="/" class="btn btn-outline no-print">填寫新問卷 →</a>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const tabBtns = [...document.querySelectorAll('.tab-btn')];
+      const tabPanels = [...document.querySelectorAll('.tab-panel')];
+      const charts = [];
+
+      const palette = ['#6F3040', '#C48678', '#6E8270', '#8C7851', '#39526A', '#8B6E67'];
+      const tickers = {{ (r.tickers | default([])) | tojson }};
+      const assets = {{ (r.assets | default({})) | tojson }};
+      const correlation = {{ ((r.stats.correlation if r.stats is defined else []) | default([])) | tojson }};
+      const hasAllocation = {{ ('false' if r.profile.allocation_blockers else 'true') }};
+      const bl = {{ ((r.portfolios.BL.weights if r.portfolios is defined and r.portfolios.BL is defined else {}) | default({})) | tojson }};
+      const frontier = {{ (r.frontier | default([])) | tojson }};
+      const backtest = {{ ((r.backtest.strategies if r.backtest is defined else {}) | default({})) | tojson }};
+      const blMeta = {{ ((r.portfolios.BL if r.portfolios is defined and r.portfolios.BL is defined else {}) | default({})) | tojson }};
+      const mvoMeta = {{ ((r.portfolios.MVO if r.portfolios is defined and r.portfolios.MVO is defined else {}) | default({})) | tojson }};
+
+      function safeNum(v, fallback = 0) {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : fallback;
+      }
+
+      function mountTab(id) {
+        if (typeof Chart === 'undefined' || !hasAllocation) return;
+        try {
+          if (id === 'overview') {
+            const donutEl = document.getElementById('donutChart');
+            if (donutEl && !donutEl.dataset.mounted && Object.keys(bl).length) {
+              donutEl.dataset.mounted = '1';
+              charts.push(new Chart(donutEl, {
+                type: 'doughnut',
+                data: {
+                  labels: tickers.map(t => assets[t] || t).concat(['現金']),
+                  datasets: [{
+                    data: tickers.map(t => safeNum(bl[t]) * 100).concat([safeNum(bl.CASH) * 100]),
+                    backgroundColor: palette.concat(['#CFC9C5']),
+                    borderWidth: 2,
+                    borderColor: '#FFFFFF'
+                  }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom' } } }
+              }));
+            }
+          }
+
+          if (id === 'simulate') {
+            const wealthEl = document.getElementById('wealthChart');
+            if (wealthEl && !wealthEl.dataset.mounted && backtest.BL && Array.isArray(backtest.BL.points)) {
+              wealthEl.dataset.mounted = '1';
+              const names = ['BL', 'MVO', '等權重買入持有'].filter(k => backtest[k] && Array.isArray(backtest[k].points));
+              charts.push(new Chart(wealthEl, {
+                type: 'line',
+                data: {
+                  labels: backtest.BL.points.map(p => p.date),
+                  datasets: names.map((name, i) => ({
+                    label: name,
+                    data: backtest[name].points.map(p => safeNum(p.value)),
+                    borderColor: ['#6F3040', '#6E8270', '#8C7851'][i % 3],
+                    pointRadius: 0,
+                    borderWidth: 2.4
+                  }))
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  animation: false,
+                  interaction: { mode: 'index', intersect: false },
+                  plugins: { legend: { position: 'top' } }
+                }
+              }));
+            }
+
+            const frontierEl = document.getElementById('frontierChart');
+            if (frontierEl && !frontierEl.dataset.mounted) {
+              frontierEl.dataset.mounted = '1';
+              charts.push(new Chart(frontierEl, {
+                type: 'scatter',
+                data: {
+                  datasets: [
+                    { label: '效率前緣', data: frontier.map(p => ({ x: safeNum(p.x) * 100, y: safeNum(p.y) * 100 })), showLine: true, borderColor: '#6E8270', pointRadius: 0 },
+                    { label: 'BL', data: [{ x: safeNum(blMeta.volatility) * 100, y: safeNum(blMeta.historical_return) * 100 }], backgroundColor: '#6F3040', pointRadius: 7 },
+                    { label: 'MVO', data: [{ x: safeNum(mvoMeta.volatility) * 100, y: safeNum(mvoMeta.historical_return) * 100 }], backgroundColor: '#8C7851', pointRadius: 7 }
+                  ]
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  animation: false,
+                  scales: {
+                    x: { title: { display: true, text: '年化波動 (%)' } },
+                    y: { title: { display: true, text: '年化報酬 (%)' } }
+                  }
+                }
+              }));
+            }
+
+            const corrEl = document.getElementById('correlationChart');
+            if (corrEl && !corrEl.dataset.mounted && Array.isArray(correlation) && correlation.length === tickers.length) {
+              corrEl.dataset.mounted = '1';
+              const heatmapPlugin = {
+                id: 'heatmapCells',
+                afterDatasetsDraw(chart) {
+                  const { ctx, chartArea } = chart;
+                  if (!chartArea) return;
+                  const n = tickers.length;
+                  const cellW = (chartArea.right - chartArea.left) / n;
+                  const cellH = (chartArea.bottom - chartArea.top) / n;
+                  ctx.save();
+                  for (let i = 0; i < n; i++) {
+                    for (let j = 0; j < n; j++) {
+                      const val = safeNum((correlation[i] || [])[j]);
+                      const lightness = Math.round(94 - ((val + 1) / 2) * 56);
+                      const left = chartArea.left + j * cellW;
+                      const top = chartArea.top + i * cellH;
+                      ctx.fillStyle = `hsl(344, 34%, ${lightness}%)`;
+                      ctx.fillRect(left, top, cellW, cellH);
+                      ctx.strokeStyle = '#FFFFFF';
+                      ctx.strokeRect(left, top, cellW, cellH);
+                      ctx.fillStyle = lightness < 62 ? '#FFFFFF' : '#3F3437';
+                      ctx.font = '12px Arial, sans-serif';
+                      ctx.textAlign = 'center';
+                      ctx.textBaseline = 'middle';
+                      ctx.fillText(val.toFixed(2), left + cellW / 2, top + cellH / 2);
+                    }
+                  }
+                  ctx.restore();
+                }
+              };
+
+              charts.push(new Chart(corrEl, {
+                type: 'scatter',
+                data: { datasets: [] },
+                plugins: [heatmapPlugin],
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  animation: false,
+                  plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                  scales: {
+                    x: { type: 'category', labels: tickers, position: 'top', grid: { display: false } },
+                    y: { type: 'category', labels: tickers, reverse: true, grid: { display: false } }
+                  }
+                }
+              }));
+            }
+          }
+        } catch (err) {
+          console.error('Chart mount failed:', err);
+        }
+      }
+
+      tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          tabBtns.forEach(b => {
+            const active = b.dataset.tab === target;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          tabPanels.forEach(p => p.classList.toggle('active', p.dataset.panel === target));
+          mountTab(target);
+          charts.forEach(c => c.resize());
+        });
+      });
+      mountTab('overview');
+
+      document.getElementById('print-report')?.addEventListener('click', () => {
+        mountTab('simulate');
+        charts.forEach(c => c.resize());
+        window.print();
+      });
+
+      const answers = {{ (form_values | default([])) | tojson }};
+      document.getElementById('download-settings')?.addEventListener('click', () => {
+        const saved = {
+          project_version: '1.0.0',
+          questionnaire_version: {{ (r.profile.questionnaire_version | default('1.1')) | tojson }},
+          data_sha256: {{ (r.data.sha256 | default('')) | tojson }},
+          answers
+        };
+        const blob = new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'assessment-settings.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+    })();
+  </script>
+</body>
+</html>
