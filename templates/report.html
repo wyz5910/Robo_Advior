@@ -297,7 +297,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for item in plan.items %}
+                                {% for item in plan.get("rows", []) %}
                                 <tr>
                                     <td>
                                         <strong>{{ item.name }}</strong>
