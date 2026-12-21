@@ -327,53 +327,53 @@ def rebalance_plan(holdings, new_funding, weights, config):
                       "difference": float(targets[i]-current[i])} for i,t in enumerate(TICKERS)]}
 
 
-def purchase_plan(holdings, new_funding, weights, quotes, reserved, config):
+def purchase_plan(holdings, new_funding, weights, quotes, reserved, config, *, cap=0.40):
     """Buy-only illustration. Reserved purposes are outside the ETF sleeve."""
     import math
     from decimal import Decimal, ROUND_CEILING
     def cents(value):
         return float(Decimal(str(value)).quantize(Decimal(".01"), rounding=ROUND_CEILING))
-    if not quotes or set(quotes)!=set(TICKERS) or any(not math.isfinite(v) or v<=0 for v in quotes.values()):
+    if not quotes or set(quotes) != set(TICKERS) or any(not math.isfinite(v) or v <= 0 for v in quotes.values()):
         return {"ready": False, "reason": "缺少六檔未調整收盤參考價，請在下方填寫；調整後行情只用於計算報酬，不能拿來估算股數。"}
-    budget = max(0., new_funding-reserved)
-    total = float(sum(holdings.values())+budget)
+    budget = max(0., new_funding - reserved)
+    total = float(sum(holdings.values()) + budget)
     initial = budget
     rows, skipped, warnings = [], [], []
     spent_total = cost_total = 0.
-    for ticker in sorted(TICKERS, key=lambda t: (-max(total*weights[t]-holdings.get(t,0),0),t)):
+    for ticker in sorted(TICKERS, key=lambda t: (-max(total * weights[t] - holdings.get(t, 0), 0), t)):
         price = float(quotes[ticker])
-        target = max(total*weights[ticker]-holdings.get(ticker,0),0)
-        effective = price*(1+config["slippage_rate"])
-        ceiling = min(target, max(total*.4-holdings.get(ticker,0),0))
-        shares = math.floor(min(ceiling,max(budget-config["minimum_commission"],0))/effective)
+        target = max(total * weights[ticker] - holdings.get(t, 0), 0)
+        effective = price * (1 + config["slippage_rate"])
+        ceiling = min(target, max(total * cap - holdings.get(t, 0), 0))
+        shares = math.floor(min(ceiling, max(budget - config["minimum_commission"], 0)) / effective)
         def amounts(q):
-            trade = cents(q*price)
-            fee = cents(max(trade*config["commission_rate"],config["minimum_commission"])) if q else 0.
-            slip = cents(trade*config["slippage_rate"]) if q else 0.
-            return trade,fee,slip
-        trade,fee,slip = amounts(shares)
-        if trade+fee+slip > budget+1e-8:
-            shares = max(0,math.floor((budget-fee-.02)/effective))
-            trade,fee,slip = amounts(shares)
-        if shares and (fee+slip)/trade>config["max_trade_cost_ratio"]:
-            skipped.append(ticker+"：費用超過交易額 1%，待累積足夠資金再投入")
+            trade = cents(q * price)
+            fee = cents(max(trade * config["commission_rate"], config["minimum_commission"])) if q else 0.
+            slip = cents(trade * config["slippage_rate"]) if q else 0.
+            return trade, fee, slip
+        trade, fee, slip = amounts(shares)
+        if trade + fee + slip > budget + 1e-8:
+            shares = max(0, math.floor((budget - fee - .02) / effective))
+            trade, fee, slip = amounts(shares)
+        if shares and (fee + slip) / trade > config["max_trade_cost_ratio"]:
+            skipped.append(ticker + "：費用超過交易額 1%，待累積足夠資金再投入")
             shares = 0
-            trade,fee,slip = amounts(0)
+            trade, fee, slip = amounts(0)
         if shares:
-            spent = trade+fee+slip
-            if spent>budget+1e-8:
+            spent = trade + fee + slip
+            if spent > budget + 1e-8:
                 raise RuntimeError("股數試算超過投入預算")
             budget -= spent
             spent_total += spent
-            cost_total += fee+slip
-            rows.append({"ticker":ticker,"price":price,"shares":shares,"lots":shares//1000,
-                         "odd_shares":shares%1000,"trade":trade,"fee":fee,"slippage":slip,"total":spent})
-        elif target>.01 and not any(x.startswith(ticker+"：") for x in skipped):
-            skipped.append(ticker+"：可用金額不足一股與費用，列入未投入餘額")
-    if any(holdings.get(t,0)>total*.4+.01 for t in TICKERS):
-        warnings.append("既有單檔持倉超過 40%；本表只新增買入，需另檢視賣出調整表。")
-    return {"ready":True,"rows":rows,"skipped":skipped,"warnings":warnings,"budget":initial,
-            "uninvested":max(0.,initial-spent_total),"cost":cost_total,"spent":spent_total,"total":total}
+            cost_total += fee + slip
+            rows.append({"ticker": ticker, "price": price, "shares": shares, "lots": shares // 1000,
+                         "odd_shares": shares % 1000, "trade": trade, "fee": fee, "slippage": slip, "total": spent})
+        elif target > .01 and not any(x.startswith(ticker + "：") for x in skipped):
+            skipped.append(ticker + "：可用金額不足一股與費用，列入未投入餘額")
+    if any(holdings.get(t, 0) > total * cap + .01 for t in TICKERS):
+        warnings.append(f"既有單檔持倉超過 {cap:.0%}；本表只新增買入，需另檢視賣出調整表。")
+    return {"ready": True, "rows": rows, "skipped": skipped, "warnings": warnings, "budget": initial,
+            "uninvested": max(0., initial - spent_total), "cost": cost_total, "spent": spent_total, "total": total}
 
 
 def _summary(points):

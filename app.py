@@ -106,8 +106,10 @@ def read_inputs(values):
     result = evaluate_questionnaire(values, funding_amount=investment)
     fields = [field for field,_,_ in QUESTIONS] + [f"be_{i}" for i in (1,2,3)] + [f"ca_{i}" for i in range(1,9)]
     inputs = {field: values.get(field, "").strip() for field in fields}
-    inputs.update({"high_interest_debt": values.get("high_interest_debt"), "remarks": result["remarks"],
-                   "max_weight": format(cap,".2f"), "rebalance_months": str(frequency)})
+    inputs.update({"high_interest_debt": values.get("high_interest_debt", "").strip(),
+                   "remarks": result["remarks"],
+                   "max_weight": format(cap, ".2f"),
+                   "rebalance_months": str(frequency)})
     inputs.update({"holding_"+ticker: repr(value) for ticker,value in holdings.items()})
     inputs.update(result["follow_ups"])
     inputs.update(result["confirmations"])
@@ -194,15 +196,33 @@ def render_report(result, cap, frequency, holdings, inputs, *, snapshot=None, ar
         plan = None
     images = report_images(analysis, result["dimensions"])
     user_quotes = {t: float(inputs.get("quote_" + t) or 0) for t in TICKERS}
-    quotes = user_quotes if any(user_quotes.values()) else snapshot.execution_prices if snapshot else None
-    if (any(user_quotes.values()) and snapshot
-            and (date.fromisoformat(snapshot.as_of)-date.fromisoformat(inputs["quote_as_of"])).days > 7):
+    has_user_quotes = any(user_quotes.values())
+    user_quotes_stale = (
+        has_user_quotes and snapshot is not None
+        and (date.fromisoformat(snapshot.as_of) - date.fromisoformat(inputs["quote_as_of"])).days > 7
+    )
+    if user_quotes_stale:
         quotes = None
-    purchases = purchase_plan(holdings, result["investment_amount"], analysis["portfolio"]["weights"],
-                              quotes, result["funding"]["reserved"], load_config()) if analysis["market_available"] else {
-                                  "ready": False, "reason": "行情或模型未就緒，無法試算 ETF 買入。"}
-    purchases["source"] = "使用者輸入" if any(user_quotes.values()) else "行情來源未調整收盤價"
-    purchases["as_of"] = inputs.get("quote_as_of") if any(user_quotes.values()) else snapshot.as_of if snapshot else None
+    elif has_user_quotes:
+        quotes = user_quotes
+    else:
+        quotes = snapshot.execution_prices if snapshot else None
+
+    purchases = (
+        purchase_plan(holdings, result["investment_amount"], analysis["portfolio"]["weights"],
+                      quotes, result["funding"]["reserved"], load_config(), cap=cap)
+        if analysis["market_available"]
+        else {"ready": False, "reason": "行情或模型未就緒，無法試算 ETF 買入。"}
+    )
+    if user_quotes_stale:
+        purchases["source"] = "使用者輸入（已過期超過 7 天，未採用）"
+        purchases["as_of"] = inputs.get("quote_as_of")
+    elif has_user_quotes:
+        purchases["source"] = "使用者輸入"
+        purchases["as_of"] = inputs.get("quote_as_of")
+    else:
+        purchases["source"] = "行情來源未調整收盤價"
+        purchases["as_of"] = snapshot.as_of if snapshot else None
     if expected_purchases is not None and digest(purchases) != digest(expected_purchases):
         raise QuestionnaireError("重現股數與費用結果不一致，請確認運算環境")
     package = package_for(snapshot, analysis, result, inputs, identity)

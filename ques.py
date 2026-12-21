@@ -42,12 +42,14 @@ FOLLOW_UPS = [
 def follow_up_conditions(answers, money, high_interest_debt):
     need = money["ca_2"] + money["ca_6"]
     target = 6 if answers["tr_2"] <= 2 else 3
-    return {"fu_short": answers["tr_3"] <= 2,
-            "fu_loss": answers["tr_4"] == 1 or answers["tr_5"] <= 2 or answers["tr_4"] >= 3 and answers["tr_5"] <= 2,
-            "fu_behavior": min(answers[f"be_choice_{i}"] for i in (1, 2, 3)) <= 2,
-            "fu_support": money["ca_1"] <= need,
-            "fu_reserve": need > 0 and money["ca_3"] < need * target,
-            "fu_debt": high_interest_debt == "yes"}
+    return {
+        "fu_short": answers["tr_3"] <= 2,
+        "fu_loss": answers["tr_4"] == 1 or answers["tr_5"] <= 2,
+        "fu_behavior": min(answers[f"be_choice_{i}"] for i in (1, 2, 3)) <= 2,
+        "fu_support": money["ca_1"] <= need,
+        "fu_reserve": need > 0 and money["ca_3"] < need * target,
+        "fu_debt": high_interest_debt == "yes",
+    }
 
 
 class QuestionnaireError(ValueError):
