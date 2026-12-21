@@ -1,8 +1,5 @@
-# 理財機器人：原版風格、精簡檔案、個人化可重現
+# 理財機器人
 
-這次以你原本的米白底、酒紅與灰綠配色、大標題、三段問卷和報告版面為基礎。新增報告摘要、條件變動比較、矛盾資料確認、整股與零股買入試算、依答案出現的追問、填寫進度、現金流即時預覽、資金用途建議、互動配置圖、報告圖片下載和舊報告重現，不再另放 settings.py、data_store.py、model_config.json、static、tests 或多份說明。
-
-## 每個檔案都有作用
 
 ```text
 Robo_Advisor/
@@ -18,37 +15,12 @@ Robo_Advisor/
   .github/workflows/update-data.yml   GitHub 定時更新
 ```
 
-只有你原先的八個主要檔案，加上原本已在使用的行情檔和你要的 GitHub 排程檔，共十個檔案。PDF、SVG 圖片與重現 JSON 都由使用者下載時產生，不需要放圖片資料夾。程式執行時可能產生 Python 的 `__pycache__` 或下載快取 `.yf-cache`；它們不是你要維護的專案檔案，不需提交 GitHub。
-
-## 第一次啟動
-
-請使用 Python 3.10 以上，建議 3.12；本機以 3.14 驗證。下載 Robo_Advisor_practical.zip，**先完整解壓縮，再進入有 app.py 的內層 Robo_Advisor 資料夾**。不要在 ZIP 裡直接執行，不要直接用瀏覽器開 templates 的 HTML，也不要在原本舊資料夾執行舊的 app.py。
-
-在該資料夾開啟 PowerShell：
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe app.py --check
-.\.venv\Scripts\python.exe app.py
-```
-
-開啟 <http://127.0.0.1:5000>。命令列視窗需保持開啟，Ctrl+C 停止。啟動時會印出實際程式路徑與 Python 路徑。附帶行情截至 2026/12/18，共 1,216 筆；若 `--check` 顯示行情過期或不足，先執行 `.\.venv\Scripts\python.exe update_data.py` 再檢查。
-
-`--check` 會檢查套件、問卷、行情、完整報告、圖片與封存重現；使用固定診斷範例，不保存個人資料。若 5000 已被其他程式占用，執行 `.\.venv\Scripts\python.exe app.py --port 5001`，改開 <http://127.0.0.1:5001>。
-
-安裝若顯示找不到版本，先更新 pip，確認 `python --version`，並確認目前使用這次修正版的 requirements.txt。不要沿用上一版過度嚴格的固定版本清單。若有自訂或學校 pip mirror，需確認其同步完整；請保留完整錯誤訊息供排查。
-
-本機不設定 `ROBO_ENV=production`；若先前設定過，在 PowerShell 執行 `Remove-Item Env:ROBO_ENV -ErrorAction SilentlyContinue` 再啟動。production 只供具備 HTTPS、固定 SECRET_KEY 的正式部署。
-
-原始 `C:\Users\wuyiz\Robo_Advisor` 沒有被覆蓋。請使用這次精簡版整包，不要和上一版的設定檔混用。
 
 ## 問卷如何運作
 
-保留原本五題風險問題和三題行為情境。行為情境各增加一個明確選項，文字仍可補充。選項進行評分，文字只顯示在報告，不用關鍵字或 AI 猜測來提高類型。
+五題風險問題和三題行為情境。行為情境各增加一個明確選項，文字仍可補充。選項進行評分，文字只顯示在報告，不用關鍵字或 AI 猜測來提高類型。
 
-財務欄位保留原本七項，再加「已另外保留的一年內大額支出準備金」和高利負債選項。預備金、近期支出準備金、既有帳戶現金及新增現金不可重複計入。生活支出不含另外填寫的還款。新增現金是現有的一筆可投資資金，不是月薪或每月定期投入。
+財務欄位七項，再加「已另外保留的一年內大額支出準備金」和高利負債選項。預備金、近期支出準備金、既有帳戶現金及新增現金不可重複計入。生活支出不含另外填寫的還款。新增現金是現有的一筆可投資資金，不是月薪或每月定期投入。
 
 先計算月結餘、必要支出與預備金月數。收入穩定者目標為三個月必要支出，收入波動者為六個月。**完整有效的問卷一定產生建議**，不再用達標／不達標決定是否顯示配置。零收入、零資金、預備金不足、近期支出與負債都有對應的資金安排。
 
