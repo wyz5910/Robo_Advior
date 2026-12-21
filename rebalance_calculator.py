@@ -107,6 +107,7 @@ def build_rebalance_plan(
         mode = "buy_topup"
         banner = "既有持倉加碼／買入股數試算"
 
+    serialized = [item.__dict__ for item in items]
     return {
         "mode": mode,
         "banner": banner,
@@ -116,7 +117,8 @@ def build_rebalance_plan(
         "total_buy_amount": total_buy_amount,
         "total_sell_amount": total_sell_amount,
         "total_estimated_fee": total_estimated_fee,
-        "items": [item.__dict__ for item in items],
+        "rows": serialized,
+        "items": serialized,
         "buy_items": [item.__dict__ for item in buy_items],
         "sell_items": [item.__dict__ for item in sell_items],
     }
