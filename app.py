@@ -1,154 +1,204 @@
-"""網頁入口：收集問卷，串接個人化配置與回測。"""
-import csv
-import io
+import base64
+import hashlib
+import json
+from datetime import date
 from math import isfinite
 
-from flask import Flask, Response, abort, render_template, request
-
-from backtest import INITIAL_VALUE, run_backtest
-from market_data import ASSETS, TICKERS, data_info, load_prices
-from portfolio import estimates, efficient_frontier, minimum_variance_portfolio, portfolio_result
+from flask import Flask, render_template, request, abort
+from mpt import (
+    PRICE_FILE,
+    CAP_OPTIONS,
+    tickets,
+    mpt,
+    personalized_portfolio,
+    backtest_walk_forward,
+)
 from ques import evaluate_questionnaire
-
-
-PROJECT_VERSION = "1.0.0"
-
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
 
+# 日曆天數，假日和休市也會計入。
+MAX_DATA_AGE_DAYS = 7
 
-def get_inputs():
-    profile = evaluate_questionnaire(request)
-    raw_cap = request.form.get("max_weight", "0.40")
+portfolio_cache = {
+    "mtime": None,
+    "result": None,
+}
+
+analysis_cache = {}
+
+
+def _encode_snapshot(payload: dict) -> str:
+    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii")
+
+
+def _decode_snapshot(token: str) -> dict:
     try:
-        max_weight = float(raw_cap)
-    except ValueError:
-        abort(400, description="單一 ETF 上限格式不正確。")
-    if max_weight not in (0.40,):
-        abort(400, description="單一 ETF 上限不正確。")
-
-    holdings = {}
-    for ticker in TICKERS:
-        raw = request.form.get("holding_" + ticker, "0").strip()
-        try:
-            amount = float(raw or "0") if profile["has_holdings"] == "yes" else 0.0
-        except ValueError:
-            abort(400, description="持有市值必須是數字。")
-        if not isfinite(amount) or amount < 0 or amount > 1_000_000_000_000:
-            abort(400, description="持有市值必須是合理的非負數。")
-        holdings[ticker] = amount
-    return profile, max_weight, holdings
-
-
-def calculate(profile, max_weight, holdings):
-    prices = load_prices()
-    info = data_info(prices)
-    # 使用和回測相同的一年估計窗口；當天資料用於估計，不聲稱可以當天成交。
-    stats = estimates(prices.tail(253))
-    portfolios = {model: portfolio_result(model, stats, profile["risk_aversion"], max_weight)
-                  for model in ("BL", "MVO")}
-    mvp = minimum_variance_portfolio(stats, max_weight)
-    frontier = efficient_frontier(stats, max_weight)
-    backtest = run_backtest(prices, profile["risk_aversion"], max_weight)
-
-    current_total = sum(holdings.values()) + profile["investment_amount"]
-    rebalance = []
-    for ticker in TICKERS:
-        target = current_total * portfolios["BL"]["weights"][ticker]
-        rebalance.append({"ticker": ticker, "name": ASSETS[ticker],
-                          "current": holdings[ticker], "target": target,
-                          "difference": target - holdings[ticker]})
-    # 這是依市值計算的目標差額，尚未扣除實際交易成本或整股限制。
-    return {"profile": profile, "max_weight": max_weight, "holdings": holdings,
-            "current_total": current_total, "rebalance": rebalance, "data": info,
-            "assets": ASSETS, "tickers": TICKERS, "stats": stats,
-            "portfolios": portfolios, "mvp": mvp, "frontier": frontier,
-            "backtest": backtest, "initial_value": INITIAL_VALUE}
+        raw = base64.urlsafe_b64decode(token.encode("ascii")).decode("utf-8")
+        return json.loads(raw)
+    except Exception:
+        abort(400, description="重現參數無效或已損毀")
 
 
 @app.route("/")
 def index():
-    return render_template("index.html", tickers=TICKERS)
+    return render_template("index.html", tickers=tickets)
 
 
 @app.route("/analyze", methods=["POST"])
 def analyze():
-    profile, max_weight, holdings = get_inputs()
-    try:
-        result = calculate(profile, max_weight, holdings)
-    except ValueError as exc:
-        abort(503, description=str(exc))
-    # 原始資料僅放在本次頁面以供下載時重算；不寫入伺服器或 Git。
-    form_values = [(key, value) for key in request.form
-                   if key not in ("data_sha256", "project_version")
-                   for value in request.form.getlist(key)]
-    return render_template("report.html", r=result, form_values=form_values)
+    return _render_analysis(request.form.to_dict())
 
 
-@app.route("/trades", methods=["POST"])
-def trades():
-    profile, max_weight, holdings = get_inputs()
-    try:
-        prices = load_prices()
-        expected_hash = request.form.get("data_sha256", "")
-        if expected_hash != data_info(prices)["sha256"]:
-            abort(409, description="行情資料已變更，請重新產生報告後再下載交易紀錄。")
-        if request.form.get("project_version", "") != PROJECT_VERSION:
-            abort(409, description="程式版本已變更，請重新產生報告後再下載交易紀錄。")
-        result = run_backtest(prices, profile["risk_aversion"], max_weight)
-    except ValueError as exc:
-        abort(503, description=str(exc))
-    output = io.StringIO(newline="")
-    writer = csv.writer(output)
-    writer.writerow(["日期", "模型", "代碼", "方向", "模擬調整後價格", "數量", "成交金額", "手續費", "目標比例", "交易後現金"])
-    for trade in result["trades"]:
-        writer.writerow([trade["date"], trade["model"], trade["ticker"], trade["side"],
-                         f'{trade["price"]:.6f}', f'{trade["quantity"]:.6f}',
-                         f'{trade["amount"]:.2f}', f'{trade["fee"]:.2f}',
-                         f'{trade["target_weight"]:.8f}', f'{trade["cash_after"]:.2f}'])
-    return Response("\ufeff" + output.getvalue(), mimetype="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": "attachment; filename=trades.csv"})
+@app.route("/reproduce", methods=["GET"])
+def reproduce():
+    token = request.args.get("payload", "")
+    if not token:
+        abort(400, description="缺少重現參數")
+    data = _decode_snapshot(token)
+    form_data = data.get("inputs")
+    if not isinstance(form_data, dict):
+        abort(400, description="重現參數格式不正確")
+    return _render_analysis(form_data)
 
 
-@app.route("/restore", methods=["POST"])
-def restore():
-    """以使用者保存在本機的設定檔，重新執行相同的問卷。"""
-    saved = request.files.get("settings")
-    if saved is None:
-        abort(400, description="請選擇設定檔。")
-    import json
+def _render_analysis(form_data: dict):
+    class _MockRequest:
+        form = form_data
+
+    result = evaluate_questionnaire(_MockRequest())
     try:
-        data = json.load(saved.stream)
-        answers = data["answers"]
-        if not isinstance(answers, list) or len(answers) > 100:
-            raise ValueError("設定檔內容不正確。")
-        pairs = []
-        for item in answers:
-            if (not isinstance(item, list) or len(item) != 2 or
-                    not isinstance(item[0], str) or not isinstance(item[1], str)):
-                raise ValueError("設定檔答案格式不正確。")
-            pairs.append(item)
-    except (ValueError, KeyError, TypeError, UnicodeDecodeError):
-        abort(400, description="設定檔格式不正確。")
-    if data.get("project_version") != PROJECT_VERSION:
-        abort(409, description="設定檔的程式版本不同，無法保證重現。")
-    try:
-        if data.get("data_sha256") != data_info(load_prices())["sha256"]:
-            abort(409, description="目前行情與設定檔不同，無法重現原結果。")
-    except ValueError as exc:
-        abort(503, description=str(exc))
-    from werkzeug.datastructures import MultiDict
-    # 使用相同驗證與運算路徑；不把個人資料存到伺服器。
-    request.form = MultiDict(pairs)
-    profile, max_weight, holdings = get_inputs()
-    if data.get("questionnaire_version") != profile["questionnaire_version"]:
-        abort(409, description="問卷規則版本不同，無法重現原結果。")
-    try:
-        result = calculate(profile, max_weight, holdings)
-    except ValueError as exc:
-        abort(503, description=str(exc))
-    return render_template("report.html", r=result, form_values=pairs)
+        max_weight = float(form_data.get("max_weight", "0.40"))
+        frequency = int(form_data.get("rebalance_months", "3"))
+    except ValueError:
+        abort(400, description="配置設定格式不正確")
+    if max_weight not in CAP_OPTIONS or frequency not in (3, 6, 12):
+        abort(400, description="配置設定不正確")
+
+    holdings = {}
+    for ticker in tickets:
+        raw = str(form_data.get("holding_" + ticker, "")).strip()
+        try:
+            value = float(raw) if raw else 0.0
+        except ValueError:
+            abort(400, description="持有市值必須是數字")
+        if not isfinite(value) or value < 0 or value > 1_000_000_000_000:
+            abort(400, description="持有市值必須是合理的非負數")
+        holdings[ticker] = value
+
+    profile_to_portfolio = {
+        "保守型": "conservative",
+        "穩健型": "moderate",
+        "成長型": "aggressive",
+    }
+
+    if not PRICE_FILE.exists():
+        abort(503, description="尚未建立行情資料，請先執行 update_data.py")
+
+    current_mtime = PRICE_FILE.stat().st_mtime
+
+    if (
+        portfolio_cache["result"] is None
+        or portfolio_cache["mtime"] != current_mtime
+    ):
+        portfolio_cache["result"] = mpt()
+        portfolio_cache["mtime"] = current_mtime
+        analysis_cache.clear()
+
+    portfolio_result = portfolio_cache["result"]
+
+    chart_data = portfolio_result["chart"]
+    data_as_of = portfolio_result["data_as_of"]
+    data_age_days = (date.today() - date.fromisoformat(data_as_of)).days
+    portfolio_key = profile_to_portfolio[result["investor_type"]]
+    blocked = bool(result["allocation_blockers"])
+
+    if blocked:
+        selected_portfolio = None
+        backtest = None
+    else:
+        cache_key = (current_mtime, portfolio_key, max_weight, frequency)
+        if cache_key not in analysis_cache:
+            analysis_cache[cache_key] = (
+                personalized_portfolio(portfolio_key, max_weight),
+                backtest_walk_forward(portfolio_key, max_weight, frequency),
+            )
+        selected_portfolio, backtest = analysis_cache[cache_key]
+
+    rebalance_rows = []
+    holdings_total = sum(holdings.values())
+    new_cash = result["investment_amount"]
+    total_value = holdings_total + new_cash
+    if not blocked and total_value > 0:
+        for ticker in tickets:
+            target = selected_portfolio["weights"][ticker] * total_value
+            difference = target - holdings[ticker]
+            rebalance_rows.append({
+                "ticker": ticker,
+                "current": holdings[ticker],
+                "target": target,
+                "difference": difference,
+            })
+
+    portfolio_reasons = {
+        "conservative": "模型以過去價格變動為參考，尋找波動較小的配置；保守型仍可能虧損。",
+        "moderate": "模型同時考慮估計報酬與過去波動，尋找兩者相對平衡的配置。",
+        "aggressive": "模型在分散限制內，以較高的估計報酬為目標，再考慮降低波動。",
+    }
+
+    random_seed = portfolio_result.get("random_seed", 42)
+    snapshot_payload = {
+        "version": "1.0",
+        "data_as_of": data_as_of,
+        "random_seed": random_seed,
+        "inputs": form_data,
+    }
+    snapshot_token = _encode_snapshot(snapshot_payload)
+    run_id = hashlib.sha256(snapshot_token.encode("utf-8")).hexdigest()[:12]
+    reproduce_url = f"/reproduce?payload={snapshot_token}"
+
+    return render_template(
+        "report.html",
+        score=result["score"],
+        financial_warnings=result["financial_warnings"],
+        allocation_blockers=result["allocation_blockers"],
+        blocked=blocked,
+        horizon_limited=result["horizon_limited"],
+        max_weight=max_weight,
+        rebalance_months=frequency,
+        holdings_total=holdings_total,
+        total_value=total_value,
+        rebalance_rows=rebalance_rows,
+        backtest=backtest,
+        monthly_surplus=result["monthly_surplus"],
+        monthly_need=result["monthly_need"],
+        emergency_months=result["emergency_months"],
+        emergency_gap=result["emergency_gap"],
+        type=result["investor_type"],
+        type_reason=result["type_reason"],
+        dimensions=result["dimensions"],
+        dimension_details=result["dimension_details"],
+        behavior_details=result["behavior_details"],
+        portfolio=selected_portfolio,
+        portfolio_reason=portfolio_reasons[portfolio_key],
+        concentrated=not blocked and max(selected_portfolio["weights"].values()) >= 0.5,
+        investment_amount=result["investment_amount"],
+        model_comparison=portfolio_result["model_comparison"],
+        prior_returns=portfolio_result["prior_returns"],
+        posterior_returns=portfolio_result["posterior_returns"],
+        confidence_levels=portfolio_result["confidence_levels"],
+        views=portfolio_result["views"],
+        chart_data=chart_data,
+        data_as_of=data_as_of,
+        data_age_days=data_age_days,
+        max_data_age_days=MAX_DATA_AGE_DAYS,
+        random_seed=random_seed,
+        run_id=run_id,
+        reproduce_url=reproduce_url,
+        snapshot_json=json.dumps(snapshot_payload, ensure_ascii=False, indent=2),
+    )
 
 
 if __name__ == "__main__":
