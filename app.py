@@ -11,6 +11,7 @@ from backtest import INITIAL_VALUE, run_backtest
 from market_data import ASSETS, TICKERS, data_info, load_prices
 from portfolio import efficient_frontier, estimates, minimum_variance_portfolio, portfolio_result
 from ques import evaluate_questionnaire
+from rebalance_calculator import build_rebalance_plan
 
 
 PROJECT_VERSION = "1.0.0"
@@ -65,24 +66,35 @@ def calculate(profile, max_weight, holdings):
     backtest = run_backtest(prices, profile["risk_aversion"], max_weight)
     latest_prices = {ticker: float(prices[ticker].iloc[-1]) for ticker in TICKERS}
 
-    current_total = sum(holdings.values()) + profile["investment_amount"]
-    rebalance = []
-    for ticker in TICKERS:
-        target = current_total * portfolios["BL"]["weights"][ticker]
-        rebalance.append({
-            "ticker": ticker,
-            "name": ASSETS[ticker],
-            "current": holdings[ticker],
-            "target": target,
-            "difference": target - holdings[ticker],
-        })
+    rebalance_plan = build_rebalance_plan(
+        tickers=TICKERS,
+        assets=ASSETS,
+        asset_types=ASSET_TYPES,
+        latest_prices=latest_prices,
+        holdings=holdings,
+        target_weights=portfolios["BL"]["weights"],
+        investment_amount=profile["investment_amount"],
+    )
+
+    rebalance = [
+        {
+            "ticker": item["ticker"],
+            "name": item["name"],
+            "current": item["current_value"],
+            "target": item["target_value"],
+            "difference": item["difference_value"],
+        }
+        for item in rebalance_plan["items"]
+    ]
+
     # 這是依市值計算的目標差額，尚未扣除實際交易成本或整股限制。
     return {
         "profile": profile,
         "max_weight": max_weight,
         "holdings": holdings,
-        "current_total": current_total,
+        "current_total": rebalance_plan["current_total"],
         "rebalance": rebalance,
+        "rebalance_plan": rebalance_plan,
         "data": info,
         "assets": ASSETS,
         "asset_types": ASSET_TYPES,
@@ -196,4 +208,3 @@ def restore():
 
 if __name__ == "__main__":
     app.run(debug=False)
-```[cite: 1, 3, 4]
