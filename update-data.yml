@@ -1,0 +1,77 @@
+name: Update ETF prices
+
+on:
+  schedule:
+    # UTC 23:00 = Taipei 07:00 on the following date.
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-etf-prices
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m compileall -q app.py mpt.py ques.py update_data.py
+      - run: python update_data.py
+      - run: python update_data.py --check
+      - run: python app.py --check
+      - name: Verify personalization, repeatability and allocation constraints
+        run: |
+          python - <<'PY'
+          import numpy as np
+          from mpt import load_snapshot, load_config, portfolio_for_window, TICKERS, CAP_OPTIONS
+          from ques import evaluate_questionnaire
+          from app import app, canonical
+          form = {**{f'tr_{i}':'4' for i in range(1,6)}, **{f'be_choice_{i}':'4' for i in (1,2,3)},
+                  'ca_1':'100000','ca_2':'30000','ca_3':'200000','ca_4':'100000',
+                  'ca_5':'0','ca_6':'0','ca_7':'0','ca_8':'0','high_interest_debt':'no','confirm_funds':'separate'}
+          snapshot = load_snapshot()
+          for changes in ({}, {'ca_3':'240000'}, {'tr_3':'2'}, {'tr_3':'3'}, {'tr_1':'5'}, {'ca_4':'0'}):
+              policy = evaluate_questionnaire(dict(form, **changes))['policy']
+              for cap in CAP_OPTIONS:
+                  first = portfolio_for_window(snapshot.returns, policy, cap, load_config())
+                  second = portfolio_for_window(snapshot.returns, policy, cap, load_config())
+                  assert canonical(first) == canonical(second), 'Determinism failed'
+                  portfolio = first
+                  assert abs(sum(portfolio['weights'].values()) - 1) < 1e-7
+                  assert min(portfolio['weights'].values()) >= 0
+                  assert max(portfolio['weights'][t] for t in TICKERS) <= cap + 1e-7
+                  assert set(portfolio['weights']) == set(TICKERS)
+                  limits = portfolio['limits']
+                  assert portfolio['vol'] <= limits['effective_vol_limit'] + 1e-6
+                  assert portfolio['equity_weight'] <= policy['equity_cap'] + 1e-7
+                  assert not limits['equity_cap_relaxed']
+                  assert portfolio['taiwan_equity_weight'] <= load_config()['taiwan_equity_cap'] + 1e-7
+                  assert portfolio['us_equity_weight'] <= load_config()['us_equity_cap'] + 1e-7
+                  assert portfolio['gold_weight'] <= load_config()['gold_cap'] + 1e-7
+                  if limits['risk_target_unreachable']:
+                      assert abs(portfolio['vol'] - limits['minimum_vol']) < 1e-6
+          assert app.test_client().get('/healthz').status_code == 200
+          PY
+      - name: Commit data only if it changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- data/prices.csv
+          if git diff --cached --quiet; then
+            echo "No market data changes."
+            exit 0
+          fi
+          git commit -m "chore(data): update adjusted ETF prices"
+          git pull --rebase
+          git push
