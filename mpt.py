@@ -1,7 +1,14 @@
 """Shared, validated model settings. All monetary inputs are in TWD."""
+import hashlib
+import io
 import os
+from dataclasses import dataclass
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.optimize import minimize, linprog
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = Path(os.environ.get("ROBO_DATA_DIR", str(BASE_DIR / "data")))
@@ -56,19 +63,8 @@ MODEL_VERSION = "eight-etf-6.0"
 
 
 def load_config():
-    """Edit model assumptions here; code hash records any change."""
     import copy
     return copy.deepcopy(MODEL_CONFIG)
-
-
-"""One validation path for downloaded and on-disk adjusted closing prices."""
-import hashlib
-import io
-from dataclasses import dataclass
-
-import numpy as np
-import pandas as pd
-
 
 
 class DataUnavailable(RuntimeError):
@@ -124,7 +120,6 @@ def validate_prices(prices, *, today=None, require_fresh=True):
         raise DataUnavailable("行情日期晚於台北今日日期")
     if require_fresh and age > MAX_DATA_AGE_DAYS:
         raise DataUnavailable(f"行情截至 {prices.index[-1]:%Y-%m-%d}，已超過 {MAX_DATA_AGE_DAYS} 個日曆天；暫停配置，請管理者更新資料")
-    # Reject long gaps instead of silently treating multi-week returns as one day.
     if prices.index.to_series().diff().dt.days.dropna().max() > 20:
         raise DataUnavailable("共同行情中斷超過 20 天，請確認是否有資產下載失敗")
     returns = prices.pct_change(fill_method=None).iloc[1:]
@@ -141,21 +136,33 @@ def validate_prices(prices, *, today=None, require_fresh=True):
 
 
 def load_snapshot(*, require_fresh=True, today=None):
-    try:
-        payload = PRICE_FILE.read_bytes()
-        prices = pd.read_csv(io.BytesIO(payload), index_col=0, converters={t: float for t in TICKERS})
-    except (OSError, ValueError, pd.errors.ParserError) as exc:
-        raise DataUnavailable("無法讀取行情，請管理者執行 update_data.py") from exc
-    prices = validate_prices(prices, today=today, require_fresh=require_fresh)
-    return Snapshot(prices, prices.pct_change(fill_method=None).iloc[1:],
-                    hashlib.sha256(payload).hexdigest(), prices.index[-1].strftime("%Y-%m-%d"),
-                    prices.attrs.get("execution_prices"))
-"""Constrained allocation and walk-forward simulation, using simple returns."""
-import numpy as np
-import pandas as pd
-from scipy.optimize import minimize, linprog
+    cache_env = os.environ.get("PRICES_CACHE_PATH", "").strip()
+    candidates = []
+    if cache_env:
+        candidates.append(Path(cache_env))
+    candidates.append(PRICE_FILE)
 
-# Compatibility with the original import name.
+    last_exc = None
+    for path in candidates:
+        if not path.exists():
+            continue
+        try:
+            payload = path.read_bytes()
+            prices = pd.read_csv(io.BytesIO(payload), index_col=0, converters={t: float for t in TICKERS})
+            prices = validate_prices(prices, today=today, require_fresh=require_fresh)
+            return Snapshot(
+                prices,
+                prices.pct_change(fill_method=None).iloc[1:],
+                hashlib.sha256(payload).hexdigest(),
+                prices.index[-1].strftime("%Y-%m-%d"),
+                prices.attrs.get("execution_prices"),
+            )
+        except (OSError, ValueError, pd.errors.ParserError, DataUnavailable) as exc:
+            last_exc = exc
+            continue
+    raise DataUnavailable("無法讀取行情，請確認暫存 CSV 或執行 update_data.py") from last_exc
+
+
 tickets = TICKERS
 
 
@@ -168,7 +175,6 @@ def regularize_covariance(covariance, shrinkage):
 
 
 def black_litterman(prior, covariance, config):
-    # Optional explicit market views; questionnaire answers never create forecasts.
     if not config["views"]:
         return prior.copy()
     p = np.array([[v["weights"].get(t, 0.) for t in TICKERS] for v in config["views"]])
@@ -191,7 +197,6 @@ def estimates(returns, config):
     raw = ((1-mix)*window.cov() + mix*window.iloc[-63:].cov()).to_numpy()*TRADING_DAYS
     covariance = regularize_covariance(raw, config["covariance_shrinkage"])
     historical = window.mean().to_numpy()*TRADING_DAYS
-    # Winsorization only affects expected-return estimates, never realized backtest returns.
     bounded = window.clip(lower=window.quantile(.025), upper=window.quantile(.975), axis=1)
     signal = np.clip(bounded.mean().to_numpy()*TRADING_DAYS, -.10, .25)
     prior = config["risk_free_rate"] + config["market_risk_aversion"]*covariance@np.full(N_ASSETS, 1/N_ASSETS)
@@ -256,7 +261,6 @@ def solve_allocation(expected, covariance, profile, cap, config, previous=None):
             raise RuntimeError("最佳化未符合個人、市場或波動限制")
         w=optimum.x
     w=np.maximum(w,0.);w/=w.sum()
-    # A comparison may relax the personal STOCK preference, but never changes the recommendation.
     alternative=None
     if requested < min_vol-1e-7:
         unrestricted=upper.copy();unrestricted[0]=1.
@@ -342,7 +346,6 @@ def rebalance_plan(holdings, new_funding, weights, config):
 
 
 def purchase_plan(holdings, new_funding, weights, quotes, reserved, config):
-    """Buy-only illustration. Reserved purposes are outside the ETF sleeve."""
     import math
     from decimal import Decimal, ROUND_CEILING
     def cents(value):
@@ -453,12 +456,6 @@ def unavailable_analysis(reason, snapshot=None):
 
 
 def run_monte_carlo(snapshot, weights, initial, monthly, years, goal, config):
-    """Seeded block bootstrap of realized portfolio returns with an estimated drift.
-
-    Keep historical tail days and within-block dependence. This is a scenario
-    model, not a calibrated probability forecast. Monthly contributions are
-    after the month's return, costs include proportional fees only.
-    """
     if (not isinstance(years,int) or not 1<=years<=30 or not all(np.isfinite(v) and v>=0 for v in (initial,monthly,goal))):
         raise ValueError("模擬年數或金額不正確")
     w=np.array([weights[t] for t in TICKERS],dtype=float)
@@ -509,7 +506,6 @@ def run_monte_carlo(snapshot, weights, initial, monthly, years, goal, config):
 
 
 def report_images(analysis, dimensions):
-    """Deterministic SVG images embedded in the report; no image files needed."""
     import base64
     from html import escape
     palette = ["#6F3040","#C48678","#758B78","#8C7851","#849294","#B6A097","#A16F87","#596F88"]
@@ -552,7 +548,7 @@ def report_images(analysis, dimensions):
             for key, color in (("value", "#6F3040"), ("benchmark", "#849294")):
                 path = " ".join(f'{x(i):.3f},{y(p[key]*100):.3f}' for i,p in enumerate(points))
                 svg += f'<polyline points="{path}" fill="none" stroke="{color}" stroke-width="2.2"/>'
-            svg += f'<text x="65" y="292" font-size="11">{points[0]["date"]}</text><text x="725" y="292" text-anchor="end" font-size="11">{points[-1]["date"]}</text><text x="65" y="22" font-size="12">資產指數 · 初始 100</text><text x="450" y="22" font-size="12">酒紅：你的配置　灰：等權基準</text></g></svg>'
+            svg += f'<text x="65" y="292" font-size="11">{points[0]["date"]}</text><text x="725" y="292" text-anchor="end" font-size="11">{points[-1]["date"]}</text><text x="65" y="22" font-size="12">資產指數 · 初始 100</text><text x="450" y="22" font-size="12">酒紅：你的配置 灰：等權基準</text></g></svg>'
             images["backtest"] = embed(svg)
     if analysis and analysis.get("simulation"):
         sim=analysis["simulation"]
@@ -572,7 +568,7 @@ def report_images(analysis, dimensions):
         for key,color in (("p5","#849294"),("p50","#6F3040"),("p95","#C48678")):
             points=" ".join(f'{xf(i):.2f},{yf(row[key]):.2f}' for i,row in enumerate(fan))
             svg+=f'<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2.5"/>'
-        svg+=f'<text x="65" y="23" font-size="12">情境資產路徑 · 灰：5%　酒紅：中位數　玫瑰：95%</text><text x="65" y="292" font-size="11">現在</text><text x="725" y="292" text-anchor="end" font-size="11">{sim["years"]} 年後</text><text x="55" y="50" text-anchor="end" font-size="10">{ceiling/10000:.1f}萬</text><text x="55" y="265" text-anchor="end" font-size="10">0</text></g></svg>'
+        svg+=f'<text x="65" y="23" font-size="12">情境資產路徑 · 灰：5% 酒紅：中位數 玫瑰：95%</text><text x="65" y="292" font-size="11">現在</text><text x="725" y="292" text-anchor="end" font-size="11">{sim["years"]} 年後</text><text x="55" y="50" text-anchor="end" font-size="10">{ceiling/10000:.1f}萬</text><text x="55" y="265" text-anchor="end" font-size="10">0</text></g></svg>'
         images["simulation_fan"]=embed(svg)
     svg = start(480, 315)
     center = np.array([240., 155.])
