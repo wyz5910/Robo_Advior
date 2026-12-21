@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import yfinance as yf
 
 from market_data import TICKERS
@@ -26,11 +27,23 @@ def main():
         threads=False,
         timeout=30,
     )
-    if downloaded.empty or "Adj Close" not in downloaded:
-        raise ValueError("無法取得調整後收盤價。")
-    prices = downloaded["Adj Close"].reindex(columns=TICKERS).dropna(how="any")
+    if downloaded is None or downloaded.empty:
+        raise ValueError("yfinance 回傳空資料，可能是限流或網路逾時。")
+
+    if isinstance(downloaded.columns, pd.MultiIndex):
+        if "Adj Close" in downloaded.columns.get_level_values(0):
+            adj = downloaded["Adj Close"]
+        elif "Close" in downloaded.columns.get_level_values(0):
+            adj = downloaded["Close"]
+        else:
+            raise ValueError("找不到 Adj Close 或 Close 欄位。")
+    else:
+        adj = downloaded
+
+    prices = adj.reindex(columns=TICKERS).dropna(how="all").ffill().dropna(how="any")
     if prices.empty or not np.isfinite(prices.to_numpy()).all() or (prices <= 0).any().any():
-        raise ValueError("行情資料不足或包含無效價格。")
+        missing = [t for t in TICKERS if t not in adj.columns or adj[t].dropna().empty]
+        raise ValueError(f"行情資料不足或包含無效價格；缺漏標的：{missing}")
 
     target = Path(args.output)
     if target.exists() and not args.force:
@@ -42,3 +55,7 @@ def main():
     tmp.replace(target)
     print(f"已儲存：{target}")
     print(f"共同日期：{prices.index[0].date()} 至 {prices.index[-1].date()}，{len(prices)} 筆")
+
+
+if __name__ == "__main__":
+    main()
