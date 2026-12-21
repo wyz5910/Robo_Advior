@@ -1,335 +1,576 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>投資評估問卷｜ROBO-ADVISOR</title>
-  <style>
-    :root {
-      --bg: #FAF8F5;
-      --surface: #FFFFFF;
-      --surface-soft: #F6F1EC;
-      --surface-rose: #F5E9E5;
-      --border: #E5DDDA;
-      --ink: #3F3437;
-      --muted: #786F70;
-      --accent: #6F3040;
-      --radius: 18px;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
-      line-height: 1.6;
-    }
-    .wrap { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 24px;
-      flex-wrap: wrap;
-    }
-    .brand { font-weight: 800; letter-spacing: .18em; font-size: 13px; color: var(--ink); text-decoration: none; }
-    .restore-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px 28px;
-      margin-bottom: 18px;
-    }
-    h1 { margin: 0 0 6px; font-size: 30px; color: var(--accent); }
-    h2 { margin: 0 0 14px; font-size: 18px; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-    .sub { margin: 0; color: var(--muted); font-size: 14px; }
-    .field { margin-bottom: 16px; }
-    .field:last-child { margin-bottom: 0; }
-    label.lbl, legend.lbl { display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px; padding: 0; }
-    fieldset { border: 0; margin: 0 0 16px; padding: 0; }
-    .opts { display: flex; flex-wrap: wrap; gap: 10px; }
-    .opt {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 8px 14px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--bg);
-      font-size: 14px;
-      cursor: pointer;
-    }
-    input[type="number"], input[type="text"], select, textarea {
-      width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      background: #fff;
-      font: inherit;
-      font-size: 14px;
-    }
-    textarea { min-height: 76px; resize: vertical; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-    .followup {
-      margin-top: 10px;
-      padding: 14px;
-      border-radius: 12px;
-      background: var(--surface-soft);
-      border-left: 3px solid var(--accent);
-    }
-    .followup[hidden] { display: none; }
-    .btn {
-      padding: 11px 22px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--ink);
-      font: inherit;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
-    @media (max-width: 720px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="透過三個面向了解你的投資風險承受度與財務準備度。">
+    <title>投資評估問卷｜ROBO-ADVISOR</title>
+    <style>
+        :root {
+            --bg: #FAF8F5;
+            --card: #FFFFFF;
+            --soft: #F7F3F0;
+            --line: #E6DDD9;
+            --ink: #2F2527;
+            --muted: #7F7577;
+            --accent: #642838;
+            --accent-soft: #F5EAE7;
+            --navy: #2B3B4C;
+        }
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font-family: system-ui, -apple-system, "Microsoft JhengHei", sans-serif;
+            line-height: 1.65;
+            font-variant-numeric: tabular-nums;
+            -webkit-font-smoothing: antialiased;
+        }
+        ::selection { background: #ead5cf; color: var(--ink); }
+        :focus-visible { outline: 3px solid #C48678; outline-offset: 2px; }
+        .skip { position: absolute; left: -9999px; }
+        .skip:focus { left: 16px; top: 12px; z-index: 50; padding: 10px 16px; background: var(--ink); color: #FFFFFF; border-radius: 999px; }
+
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background: rgba(250, 248, 245, 0.94);
+            backdrop-filter: blur(8px);
+            border-bottom: 1px solid var(--line);
+        }
+        .header-inner {
+            max-width: 1160px;
+            margin: 0 auto;
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .brand { font-size: 13px; font-weight: 800; letter-spacing: 0.18em; color: var(--navy); text-decoration: none; }
+        .header-caption { margin: 0; font-size: 12px; color: var(--muted); }
+
+        main { max-width: 1160px; margin: 0 auto; padding: 24px 24px 80px; }
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .seg {
+            display: inline-flex;
+            flex-wrap: wrap;
+            padding: 4px;
+            border-radius: 999px;
+            background: var(--card);
+            border: 1px solid var(--line);
+            gap: 4px;
+        }
+        .seg a {
+            padding: 8px 16px;
+            border-radius: 999px;
+            color: var(--muted);
+            font-size: 13px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: background 0.15s, color 0.15s;
+        }
+        .seg a:hover, .seg a.active { background: var(--accent); color: #FFFFFF; }
+        .meta-pill { font-size: 12px; color: var(--muted); }
+
+        .bento {
+            display: grid;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+            gap: 16px;
+        }
+        .box {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 20px;
+            padding: 24px 26px;
+            scroll-margin-top: 84px;
+        }
+        .span-4 { grid-column: span 4; }
+        .span-8 { grid-column: span 8; }
+        .span-12 { grid-column: span 12; }
+
+        .hero-kicker { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.2em; color: var(--accent); }
+        h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 40px); line-height: 1.15; color: var(--ink); }
+        .sub { margin: 0; font-size: 14px; color: var(--muted); }
+        .stat-num { margin-top: 6px; font-size: 26px; font-weight: 700; color: var(--accent); }
+
+        .sec-head {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding-bottom: 16px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid var(--line);
+        }
+        .sec-badge {
+            flex: none;
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            font-size: 15px;
+            font-weight: 700;
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+        .sec-head h2 { margin: 0; font-size: 20px; color: var(--ink); }
+        .sec-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+
+        fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+        .question { padding: 20px 0; border-top: 1px solid #EFEAE7; }
+        .question:first-of-type { border-top: 0; padding-top: 8px; }
+        .question-title { display: block; margin: 0 0 10px; font-size: 15px; font-weight: 650; color: var(--ink); }
+        .hint { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
+        .options-grid,
+        fieldset#purpose,
+        fieldset#guarantee,
+        fieldset#loss_action,
+        fieldset#feeling,
+        fieldset#peer_action,
+        fieldset#income_stable,
+        fieldset#has_debt,
+        fieldset#has_upcoming,
+        fieldset#upcoming_flexible,
+        fieldset#has_holdings {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .option { display: block; cursor: pointer; }
+        .option input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+        .option span {
+            display: flex;
+            min-height: 48px;
+            align-items: center;
+            padding: 10px 14px;
+            font-size: 14px;
+            color: #4D4345;
+            background: var(--soft);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            transition: border-color 0.15s, background 0.15s;
+        }
+        .option:hover span { border-color: #C48678; }
+        .option input:checked + span { color: var(--ink); border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+        .option:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+        .field {
+            display: block;
+            width: 100%;
+            margin-top: 8px;
+            padding: 12px 14px;
+            font: inherit;
+            font-size: 14px;
+            color: var(--ink);
+            background: var(--soft);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+        }
+        .field:focus { background: var(--card); border-color: var(--accent); outline: none; }
+        textarea.field { min-height: 92px; resize: vertical; }
+
+        .followup {
+            margin: 14px 0 0;
+            padding: 18px 20px;
+            background: var(--accent-soft);
+            border-left: 3px solid var(--accent);
+            border-radius: 0 14px 14px 0;
+        }
+        .followup .option span { background: rgba(255, 255, 255, 0.72); }
+        .followup .option input:checked + span { background: #EAD3CC; }
+        [hidden] { display: none !important; }
+        .mt-4 { margin-top: 14px; }
+        .block { display: block; }
+
+        .restore-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+        .restore-row .field { flex: 1; min-width: 220px; margin-top: 0; }
+        .btn {
+            padding: 12px 24px;
+            border-radius: 999px;
+            border: 1px solid var(--line);
+            background: var(--card);
+            color: var(--ink);
+            font: inherit;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: #FFFFFF; }
+        .btn-primary:hover { background: #4D1D2A; }
+
+        .footer-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .span-4, .span-8 { grid-column: span 12; }
+        }
+        @media (max-width: 720px) {
+            .box { padding: 20px; }
+            .options-grid,
+            fieldset#purpose,
+            fieldset#guarantee,
+            fieldset#loss_action,
+            fieldset#feeling,
+            fieldset#peer_action,
+            fieldset#income_stable,
+            fieldset#has_debt,
+            fieldset#has_upcoming,
+            fieldset#upcoming_flexible,
+            fieldset#has_holdings { grid-template-columns: 1fr; }
+            .option:last-child:nth-child(odd) { grid-column: auto; }
+            .footer-bar { flex-direction: column; align-items: stretch; }
+        }
+        @media print { .no-print { display: none !important; } }
+    </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="topbar">
-      <a class="brand" href="/">ROBO-ADVISOR</a>
-      <form class="restore-form" action="/restore" method="post" enctype="multipart/form-data">
-        <input type="file" name="settings" accept=".json,application/json" required>
-        <button type="submit" class="btn" style="padding:6px 14px;font-size:12px;">還原設定檔</button>
-      </form>
-    </div>
+    <a class="skip" href="#questionnaire">跳至問卷內容</a>
+    <header>
+        <div class="header-inner">
+            <a class="brand" href="/">ROBO-ADVISOR</a>
+            <p class="header-caption">投資風險檢視</p>
+        </div>
+    </header>
 
-    <section class="card">
-      <h1>投資評估問卷</h1>
-      <p class="sub">填寫風險偏好、行為反應、財務條件與既有持倉，送出後產生分頁式分析報告。</p>
-    </section>
-
-    <form action="/analyze" method="post" id="qForm">
-      <input type="hidden" name="max_weight" value="0.40">
-
-      <section class="card">
-        <h2>一、傳統風險評估</h2>
-        <div class="grid-2">
-          <div class="field">
-            <label class="lbl" for="goal">投資目標</label>
-            <select id="goal" name="goal" required>
-              <option value="retirement">退休規劃</option>
-              <option value="wealth">長期資產增值</option>
-              <option value="income">穩健現金流</option>
-              <option value="other">其他</option>
-            </select>
-            <div class="followup" id="goalFollowup" hidden>
-              <label class="lbl" for="other_goal">其他目標說明</label>
-              <input type="text" id="other_goal" name="other_goal" disabled>
-            </div>
-          </div>
-          <div class="field">
-            <label class="lbl" for="years">投資年限（年）</label>
-            <input type="number" id="years" name="years" min="0" max="50" step="0.5" value="5" required>
-          </div>
+    <main>
+        <div class="toolbar no-print">
+            <nav class="seg" aria-label="問卷區塊導覽">
+                <a class="step-link active" href="#sec-risk">01 風險評估</a>
+                <a class="step-link" href="#sec-behavior">02 行為與情緒</a>
+                <a class="step-link" href="#sec-finance">03 財務條件</a>
+                <a class="step-link" href="#sec-restore">還原設定</a>
+            </nav>
+            <span class="meta-pill">單一 ETF 上限 40% · 每季檢視</span>
         </div>
 
-        <fieldset>
-          <legend class="lbl">風險情境 1：面對短期 15% 下跌</legend>
-          <div class="opts">
-            <label class="opt"><input type="radio" name="risk_1" value="0" required> 立刻出清</label>
-            <label class="opt"><input type="radio" name="risk_1" value="1"> 減碼觀望</label>
-            <label class="opt"><input type="radio" name="risk_1" value="2"> 維持不動</label>
-            <label class="opt"><input type="radio" name="risk_1" value="3"> 分批加碼</label>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend class="lbl">風險情境 2：本金波動接受度</legend>
-          <div class="opts">
-            <label class="opt"><input type="radio" name="risk_2" value="0" id="risk2Zero" required> 希望接近保本</label>
-            <label class="opt"><input type="radio" name="risk_2" value="1"> 低波動優先</label>
-            <label class="opt"><input type="radio" name="risk_2" value="2"> 接受中度震盪</label>
-            <label class="opt"><input type="radio" name="risk_2" value="3"> 追求較高成長</label>
-          </div>
-          <div class="followup" id="guaranteeFollowup" hidden>
-            <legend class="lbl">是否要求明確本金保障？</legend>
-            <div class="opts">
-              <label class="opt"><input type="radio" name="guarantee" value="yes" disabled> 是</label>
-              <label class="opt"><input type="radio" name="guarantee" value="no" disabled> 否</label>
-            </div>
-          </div>
-        </fieldset>
-
-        <div class="grid-2">
-          <fieldset>
-            <legend class="lbl">風險情境 3：投資經驗</legend>
-            <div class="opts">
-              <label class="opt"><input type="radio" name="risk_3" value="0" required> 初次</label>
-              <label class="opt"><input type="radio" name="risk_3" value="1"> 1–3 年</label>
-              <label class="opt"><input type="radio" name="risk_3" value="2"> 3–5 年</label>
-              <label class="opt"><input type="radio" name="risk_3" value="3"> 5 年以上</label>
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend class="lbl">風險情境 4：報酬與風險取捨</legend>
-            <div class="opts">
-              <label class="opt"><input type="radio" name="risk_4" value="0" required> 最低風險</label>
-              <label class="opt"><input type="radio" name="risk_4" value="1"> 穩健為主</label>
-              <label class="opt"><input type="radio" name="risk_4" value="2"> 均衡配置</label>
-              <label class="opt"><input type="radio" name="risk_4" value="3"> 成長優先</label>
-            </div>
-          </fieldset>
+        <div class="bento" style="margin-bottom:16px;">
+            <section class="box span-8">
+                <p class="hero-kicker">INVESTMENT ASSESSMENT</p>
+                <h1>投資評估問卷</h1>
+                <p class="sub">用三個區塊整理你的風險偏好、投資習慣與財務準備，讓配置與回測更貼近現況。</p>
+            </section>
+            <section class="box span-4">
+                <div class="sub">評估結構</div>
+                <div class="stat-num">01 — 03</div>
+                <p class="sub">風險意願、行為反應與現金保留</p>
+            </section>
         </div>
-      </section>
 
-      <section class="card">
-        <h2>二、行為與情緒評估</h2>
-        <div class="field">
-          <label class="lbl" for="loss_text">下跌 20% 時的想法與做法</label>
-          <textarea id="loss_text" name="loss_text" required></textarea>
-        </div>
-        <div class="grid-2">
-          <div class="field">
-            <label class="lbl" for="feeling_text">日常波動感受</label>
-            <input type="text" id="feeling_text" name="feeling_text" required>
-          </div>
-          <div class="field">
-            <label class="lbl" for="peer_text">看到親友報酬高於自己的想法</label>
-            <input type="text" id="peer_text" name="peer_text" required>
-          </div>
-        </div>
-        <div class="field">
-          <label class="lbl" for="contradiction_note">偏好與行為落差補充（選填）</label>
-          <input type="text" id="contradiction_note" name="contradiction_note">
-        </div>
-      </section>
+        <form action="/analyze" method="POST" id="questionnaire">
+            <div class="bento">
+                <section class="box span-12" id="sec-risk">
+                    <div class="sec-head">
+                        <span class="sec-badge">01</span>
+                        <div>
+                            <h2>傳統風險評估</h2>
+                            <p>從投資目標、期限與風險意願，了解你的選擇。</p>
+                        </div>
+                    </div>
 
-      <section class="card">
-        <h2>三、財務條件與預備金</h2>
-        <div class="grid-3">
-          <div class="field">
-            <label class="lbl" for="income">稅後月收入（元）</label>
-            <input type="number" id="income" name="income" min="0" step="100" value="50000" required>
-          </div>
-          <div class="field">
-            <label class="lbl" for="expenses">每月必要支出（元）</label>
-            <input type="number" id="expenses" name="expenses" min="0" step="100" value="25000" required>
-          </div>
-          <div class="field">
-            <label class="lbl" for="cash">現金總額（元）</label>
-            <input type="number" id="cash" name="cash" min="0" step="1000" value="300000" required>
-          </div>
-        </div>
-        <div class="grid-2">
-          <div class="field">
-            <label class="lbl" for="planned_investment">擬新增投入金額（元）</label>
-            <input type="number" id="planned_investment" name="planned_investment" min="0" step="1000" value="100000" required>
-          </div>
-          <fieldset>
-            <legend class="lbl">收入穩定度</legend>
-            <div class="opts">
-              <label class="opt"><input type="radio" name="income_stable" value="yes" checked> 穩定（3 個月）</label>
-              <label class="opt"><input type="radio" name="income_stable" value="no"> 波動（6 個月）</label>
+                    <div class="question">
+                        <p class="question-title" id="label-purpose">這次投資的主要目標是什麼？</p>
+                        <fieldset id="purpose" aria-labelledby="label-purpose">
+                            <label class="option"><input type="radio" name="purpose" value="retirement" required><span>退休準備</span></label>
+                            <label class="option"><input type="radio" name="purpose" value="house" required><span>購屋</span></label>
+                            <label class="option"><input type="radio" name="purpose" value="education" required><span>教育</span></label>
+                            <label class="option"><input type="radio" name="purpose" value="growth" required><span>資產成長</span></label>
+                            <label class="option"><input type="radio" name="purpose" value="other" required><span>其他</span></label>
+                        </fieldset>
+                        <div id="purpose-followup" class="followup" hidden>
+                            <label for="purpose_note">請說明你的投資目標</label>
+                            <textarea class="field" name="purpose_note" id="purpose_note" maxlength="1000" required disabled></textarea>
+                        </div>
+                    </div>
+
+                    <div class="question">
+                        <label class="question-title" for="years">扣除近期要使用的資金後，剩下的投資資金預計可以持有幾年？</label>
+                        <input class="field" type="number" name="years" id="years" min="0.01" max="100" step="any" required>
+                        <p class="hint">近期支出會在區塊 03 財務條件中另外詢問。</p>
+                    </div>
+
+                    <fieldset class="question">
+                        <legend class="question-title">1．你比較希望投資帶來哪種結果？</legend>
+                        <div class="options-grid">
+                            <label class="option"><input type="radio" name="risk_1" value="0" required><span>最重視資產穩定，即使報酬較低</span></label>
+                            <label class="option"><input type="radio" name="risk_1" value="1"><span>以穩定為主，願意接受少量波動</span></label>
+                            <label class="option"><input type="radio" name="risk_1" value="2"><span>兼顧成長與穩定，願意接受明顯波動</span></label>
+                            <label class="option"><input type="radio" name="risk_1" value="3"><span>以長期成長為主，願意接受較大波動</span></label>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="question">
+                        <legend class="question-title">2．投入 10 萬元後，一年內出現多少損失，你仍願意承擔？</legend>
+                        <div class="options-grid">
+                            <label class="option"><input type="radio" name="risk_2" value="0" required><span>不能接受本金損失</span></label>
+                            <label class="option"><input type="radio" name="risk_2" value="1"><span>約 5,000 元（5%）</span></label>
+                            <label class="option"><input type="radio" name="risk_2" value="2"><span>約 10,000 元（10%）</span></label>
+                            <label class="option"><input type="radio" name="risk_2" value="3"><span>約 20,000 元（20%）或更多</span></label>
+                        </div>
+                        <div id="guarantee-followup" class="followup" hidden>
+                            <p id="label-guarantee">你是否要求本金保障，即使報酬較低也可以？</p>
+                            <fieldset id="guarantee" aria-labelledby="label-guarantee">
+                                <label class="option"><input type="radio" name="guarantee" value="yes" required disabled><span>是，我要求本金保障</span></label>
+                                <label class="option"><input type="radio" name="guarantee" value="no" required disabled><span>否，我可以接受本金可能減少</span></label>
+                            </fieldset>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="question">
+                        <legend class="question-title">3．假設投入 10 萬元，每個方案獲利和虧損各有一半機率，你會選哪個？</legend>
+                        <span class="hint block">以下是問卷假設情境，並非投資報酬預測。</span>
+                        <div class="options-grid">
+                            <label class="option"><input type="radio" name="risk_3" value="0" required><span>期末可能是 104,000 元或 98,000 元</span></label>
+                            <label class="option"><input type="radio" name="risk_3" value="1"><span>期末可能是 110,000 元或 95,000 元</span></label>
+                            <label class="option"><input type="radio" name="risk_3" value="2"><span>期末可能是 120,000 元或 90,000 元</span></label>
+                            <label class="option"><input type="radio" name="risk_3" value="3"><span>期末可能是 140,000 元或 80,000 元</span></label>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="question">
+                        <legend class="question-title">4．假設預備金足夠、近期不需要這筆錢，投資理由也沒改變；組合一個月下跌 10%，你最可能怎麼做？</legend>
+                        <div class="options-grid">
+                            <label class="option"><input type="radio" name="risk_4" value="0" required><span>全部賣出</span></label>
+                            <label class="option"><input type="radio" name="risk_4" value="1"><span>賣出約一半</span></label>
+                            <label class="option"><input type="radio" name="risk_4" value="2"><span>賣出約四分之一</span></label>
+                            <label class="option"><input type="radio" name="risk_4" value="3"><span>維持目前部位</span></label>
+                        </div>
+                    </fieldset>
+                </section>
+
+                <section class="box span-12" id="sec-behavior">
+                    <div class="sec-head">
+                        <span class="sec-badge">02</span>
+                        <div>
+                            <h2>行為與情緒評估</h2>
+                            <p>沒有標準答案，請用最接近真實反應的方式回答。</p>
+                        </div>
+                    </div>
+
+                    <div class="question">
+                        <p class="question-title" id="label-loss_action">如果投資組合一個月下跌 20%，你會怎麼做？</p>
+                        <fieldset id="loss_action" aria-labelledby="label-loss_action">
+                            <label class="option"><input type="radio" name="loss_action" value="sell_all" required><span>全部賣出</span></label>
+                            <label class="option"><input type="radio" name="loss_action" value="sell_some" required><span>賣出一部分</span></label>
+                            <label class="option"><input type="radio" name="loss_action" value="hold" required><span>繼續持有</span></label>
+                            <label class="option"><input type="radio" name="loss_action" value="buy" required><span>增加投入</span></label>
+                            <label class="option"><input type="radio" name="loss_action" value="unsure" required><span>不確定</span></label>
+                        </fieldset>
+                        <label class="mt-4 block" for="loss_text">請說明原因，及什麼情況會讓你改變決定。</label>
+                        <textarea class="field" name="loss_text" id="loss_text" maxlength="1000" required></textarea>
+                    </div>
+
+                    <div id="contradiction-followup" class="followup" hidden>
+                        <label for="contradiction_note">你表示不能接受本金損失，但其他選項顯示你可能接受波動。請說明你的想法。</label>
+                        <textarea class="field" name="contradiction_note" id="contradiction_note" maxlength="1000" required disabled></textarea>
+                    </div>
+
+                    <div class="question">
+                        <p class="question-title" id="label-feeling">最近市場波動很大，你目前有什麼感受？</p>
+                        <fieldset id="feeling" aria-labelledby="label-feeling">
+                            <label class="option"><input type="radio" name="feeling" value="calm" required><span>平靜或影響不大</span></label>
+                            <label class="option"><input type="radio" name="feeling" value="worried" required><span>有些擔心</span></label>
+                            <label class="option"><input type="radio" name="feeling" value="anxious" required><span>明顯焦慮</span></label>
+                            <label class="option"><input type="radio" name="feeling" value="affected" required><span>已影響生活</span></label>
+                        </fieldset>
+                        <label class="mt-4 block" for="feeling_text">請說明這個感受如何影響你的投資。</label>
+                        <textarea class="field" name="feeling_text" id="feeling_text" maxlength="1000" required></textarea>
+                    </div>
+
+                    <div class="question">
+                        <p class="question-title" id="label-peer_action">朋友的投資報酬明顯高於你，你會怎麼做？</p>
+                        <fieldset id="peer_action" aria-labelledby="label-peer_action">
+                            <label class="option"><input type="radio" name="peer_action" value="stay" required><span>維持目前策略</span></label>
+                            <label class="option"><input type="radio" name="peer_action" value="research" required><span>先研究再決定</span></label>
+                            <label class="option"><input type="radio" name="peer_action" value="switch" required><span>立即轉換策略</span></label>
+                            <label class="option"><input type="radio" name="peer_action" value="unsure" required><span>不確定</span></label>
+                        </fieldset>
+                        <label class="mt-4 block" for="peer_text">請說明你的原因。</label>
+                        <textarea class="field" name="peer_text" id="peer_text" maxlength="1000" required></textarea>
+                    </div>
+                </section>
+
+                <section class="box span-12" id="sec-finance">
+                    <div class="sec-head">
+                        <span class="sec-badge">03</span>
+                        <div>
+                            <h2>財務條件評估</h2>
+                            <p>金額以新台幣輸入。現金總額包含預備金和打算投入的現金，不含股票與房產。</p>
+                        </div>
+                    </div>
+
+                    <div class="question">
+                        <label class="question-title" for="income">平均每月稅後收入</label>
+                        <input class="field" type="number" name="income" id="income" min="0" max="1000000000000" step="any" required>
+                        <p class="mt-4 block" id="label-income_stable">收入是否穩定？</p>
+                        <fieldset id="income_stable" aria-labelledby="label-income_stable">
+                            <label class="option"><input type="radio" name="income_stable" value="yes" required><span>穩定</span></label>
+                            <label class="option"><input type="radio" name="income_stable" value="no" required><span>不固定</span></label>
+                        </fieldset>
+                        <div id="income-followup" class="followup" hidden>
+                            <label for="lower_income">收入較低的月份，約有多少收入？</label>
+                            <input class="field" type="number" name="lower_income" id="lower_income" min="0" max="1000000000000" step="any" required disabled>
+                        </div>
+                    </div>
+
+                    <div class="question">
+                        <label class="question-title" for="expenses">每月必要生活支出（不包含下面填寫的負債還款）</label>
+                        <input class="field" type="number" name="expenses" id="expenses" min="0" max="1000000000000" step="any" required>
+                    </div>
+
+                    <div class="question">
+                        <p class="question-title" id="label-has_debt">目前是否有負債？</p>
+                        <fieldset id="has_debt" aria-labelledby="label-has_debt">
+                            <label class="option"><input type="radio" name="has_debt" value="yes" required><span>有</span></label>
+                            <label class="option"><input type="radio" name="has_debt" value="no" required><span>沒有</span></label>
+                        </fieldset>
+                        <div id="debt-followup" class="followup" hidden>
+                            <label for="monthly_debt">每月還款多少元？</label>
+                            <input class="field" type="number" name="monthly_debt" id="monthly_debt" min="0" max="1000000000000" step="any" required disabled>
+                            <label class="mt-4 block" for="debt_rate">負債年利率（%）</label>
+                            <input class="field" type="number" name="debt_rate" id="debt_rate" min="0" max="100" step="any" required disabled>
+                            <label class="mt-4 block" for="debt_note">請說明負債種類與到期情況</label>
+                            <textarea class="field" name="debt_note" id="debt_note" maxlength="1000" required disabled></textarea>
+                        </div>
+                    </div>
+
+                    <div class="question">
+                        <label class="question-title" for="cash">目前可立即動用的現金總額</label>
+                        <input class="field" type="number" name="cash" id="cash" min="0" max="1000000000000" step="any" required>
+                        <label class="mt-4 block" for="planned_investment">本次希望新增投入多少現金？</label>
+                        <input class="field" type="number" name="planned_investment" id="planned_investment" min="0" max="1000000000000" step="any" required>
+                    </div>
+
+                    <div class="question">
+                        <p class="question-title" id="label-has_upcoming">未來三年內，是否有必要的大額支出？</p>
+                        <fieldset id="has_upcoming" aria-labelledby="label-has_upcoming">
+                            <label class="option"><input type="radio" name="has_upcoming" value="yes" required><span>有</span></label>
+                            <label class="option"><input type="radio" name="has_upcoming" value="no" required><span>沒有</span></label>
+                        </fieldset>
+                        <div id="upcoming-followup" class="followup" hidden>
+                            <label for="upcoming">這筆支出中，需要從上面「現金總額」保留多少元？</label>
+                            <p class="hint">已由現金總額以外的資金準備好的部分，不要重複填入；多筆支出請合併一次。</p>
+                            <input class="field" type="number" name="upcoming" id="upcoming" min="0" max="1000000000000" step="any" required disabled>
+                            <label class="mt-4 block" for="upcoming_note">用途與預計時間</label>
+                            <textarea class="field" name="upcoming_note" id="upcoming_note" maxlength="1000" required disabled></textarea>
+                            <p class="mt-4 block" id="label-upcoming_flexible">支出日期可以延後嗎？</p>
+                            <fieldset id="upcoming_flexible" aria-labelledby="label-upcoming_flexible">
+                                <label class="option"><input type="radio" name="upcoming_flexible" value="yes" required disabled><span>可以</span></label>
+                                <label class="option"><input type="radio" name="upcoming_flexible" value="no" required disabled><span>不能</span></label>
+                            </fieldset>
+                        </div>
+                    </div>
+
+                    <div class="question">
+                        <p class="question-title" id="label-has_holdings">目前是否已有投資持倉？</p>
+                        <fieldset id="has_holdings" aria-labelledby="label-has_holdings">
+                            <label class="option"><input type="radio" name="has_holdings" value="yes" required><span>有</span></label>
+                            <label class="option"><input type="radio" name="has_holdings" value="no" required><span>沒有</span></label>
+                        </fieldset>
+                        <div id="holdings-followup" class="followup" hidden>
+                            <p class="hint">請填寫目前持有的 ETF 市值；沒有持有的項目可填 0。</p>
+                            {% for ticker in tickers %}
+                            <label class="mt-4 block" for="holding_{{ ticker }}">{{ ticker }} 目前市值</label>
+                            <input class="field" type="number" name="holding_{{ ticker }}" id="holding_{{ ticker }}" min="0" max="1000000000000" step="any" value="0" required disabled>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="question">
+                        <p class="question-title">單一 ETF 配置比例上限：40%</p>
+                        <input type="hidden" name="max_weight" value="0.40">
+                        <input type="hidden" name="rebalance_months" value="3">
+                        <p class="hint">再平衡暫定每三個月檢查一次。</p>
+                    </div>
+                </section>
+
+                <div class="box span-12 footer-bar">
+                    <p class="sub">完成三個區塊後，系統會依據你的回答整理風險評估與財務準備度。</p>
+                    <button type="submit" class="btn btn-primary">開始分析 →</button>
+                </div>
             </div>
-            <div class="followup" id="incomeFollowup" hidden>
-              <label class="lbl" for="lower_income">保守月份預估收入（元）</label>
-              <input type="number" id="lower_income" name="lower_income" min="0" step="100" disabled>
-            </div>
-          </fieldset>
+        </form>
+
+        <div class="bento no-print" style="margin-top:16px;">
+            <section class="box span-12" id="sec-restore">
+                <div class="sec-head">
+                    <span class="sec-badge">JSON</span>
+                    <div>
+                        <h2>重新開啟已保存的設定</h2>
+                        <p>選擇先前下載的設定檔，系統會檢查行情與版本後重新計算。</p>
+                    </div>
+                </div>
+                <form action="/restore" method="POST" enctype="multipart/form-data" class="restore-row">
+                    <label class="hint" for="settings" style="position:absolute;left:-9999px;">本機設定檔（JSON）</label>
+                    <input class="field" type="file" name="settings" id="settings" accept=".json,application/json" required>
+                    <button type="submit" class="btn">重新產生報告</button>
+                </form>
+            </section>
         </div>
-        <div class="grid-2">
-          <fieldset>
-            <legend class="lbl">是否有負債</legend>
-            <div class="opts">
-              <label class="opt"><input type="radio" name="has_debt" value="no" checked> 無</label>
-              <label class="opt"><input type="radio" name="has_debt" value="yes"> 有</label>
-            </div>
-            <div class="followup" id="debtFollowup" hidden>
-              <div class="grid-2">
-                <div><label class="lbl" for="monthly_debt">每月還款</label><input type="number" id="monthly_debt" name="monthly_debt" min="0" step="100" disabled></div>
-                <div><label class="lbl" for="debt_rate">平均利率（%）</label><input type="number" id="debt_rate" name="debt_rate" min="0" max="100" step="0.1" disabled></div>
-              </div>
-            </div>
-          </fieldset>
-          <fieldset>
-            <legend class="lbl">三年內是否有大額支出</legend>
-            <div class="opts">
-              <label class="opt"><input type="radio" name="has_upcoming" value="no" checked> 無</label>
-              <label class="opt"><input type="radio" name="has_upcoming" value="yes"> 有</label>
-            </div>
-            <div class="followup" id="upcomingFollowup" hidden>
-              <label class="lbl" for="upcoming">預估金額（元）</label>
-              <input type="number" id="upcoming" name="upcoming" min="0" step="1000" disabled>
-            </div>
-          </fieldset>
-        </div>
-      </section>
+    </main>
 
-      <section class="card">
-        <h2>四、既有 ETF 持倉</h2>
-        <fieldset>
-          <legend class="lbl">是否已有上述 ETF 持倉</legend>
-          <div class="opts">
-            <label class="opt"><input type="radio" name="has_holdings" value="no" checked> 無</label>
-            <label class="opt"><input type="radio" name="has_holdings" value="yes"> 有</label>
-          </div>
-          <div class="followup" id="holdingsFollowup" hidden>
-            <div class="grid-3">
-              {% for ticker in tickers %}
-              <div class="field">
-                <label class="lbl" for="holding_{{ ticker }}">{{ ticker }} 市值（元）</label>
-                <input type="number" id="holding_{{ ticker }}" name="holding_{{ ticker }}" min="0" step="100" value="0" disabled>
-              </div>
-              {% endfor %}
-            </div>
-          </div>
-        </fieldset>
-        <div class="actions">
-          <button type="submit" class="btn primary">產生分析報告</button>
-        </div>
-      </section>
-    </form>
-  </div>
+    <script>
+        function showFollowup(id, show) {
+            const section = document.getElementById(id);
+            section.hidden = !show;
+            section.querySelectorAll("input, select, textarea").forEach(function (field) {
+                field.disabled = !show;
+            });
+        }
+        function selectedAnswer(name) {
+            const answer = document.querySelector('input[name="' + name + '"]:checked');
+            return answer ? answer.value : "";
+        }
+        function updateQuestions() {
+            const risk2 = selectedAnswer("risk_2");
+            const risk3 = selectedAnswer("risk_3");
+            const risk4 = selectedAnswer("risk_4");
+            const lossAction = selectedAnswer("loss_action");
 
-  <script>
-    const form = document.getElementById("qForm");
-    const radio = name => form.querySelector(`[name="${name}"]:checked`)?.value;
-    function sync() {
-      const isOther = document.getElementById("goal").value === "other";
-      document.getElementById("goalFollowup").hidden = !isOther;
-      document.getElementById("other_goal").disabled = !isOther;
+            showFollowup("purpose-followup", selectedAnswer("purpose") === "other");
+            showFollowup("income-followup", selectedAnswer("income_stable") === "no");
+            showFollowup("debt-followup", selectedAnswer("has_debt") === "yes");
+            showFollowup("upcoming-followup", selectedAnswer("has_upcoming") === "yes");
+            showFollowup("holdings-followup", selectedAnswer("has_holdings") === "yes");
+            showFollowup("guarantee-followup", risk2 === "0");
 
-      const r2Zero = document.getElementById("risk2Zero").checked;
-      const gBox = document.getElementById("guaranteeFollowup");
-      gBox.hidden = !r2Zero;
-      gBox.querySelectorAll("input").forEach(i => { i.disabled = !r2Zero; i.required = r2Zero; });
+            const difference = risk2 === "0" && (
+                ["1", "2", "3"].includes(risk3) ||
+                ["1", "2", "3"].includes(risk4) ||
+                lossAction === "hold" || lossAction === "buy"
+            );
+            showFollowup("contradiction-followup", difference);
+        }
+        document.getElementById("questionnaire").addEventListener("change", updateQuestions);
+        updateQuestions();
 
-      const unstable = radio("income_stable") === "no";
-      const iBox = document.getElementById("incomeFollowup");
-      iBox.hidden = !unstable;
-      iBox.querySelectorAll("input").forEach(i => i.disabled = !unstable);
-
-      const hasDebt = radio("has_debt") === "yes";
-      const dBox = document.getElementById("debtFollowup");
-      dBox.hidden = !hasDebt;
-      dBox.querySelectorAll("input").forEach(i => i.disabled = !hasDebt);
-
-      const hasUp = radio("has_upcoming") === "yes";
-      const uBox = document.getElementById("upcomingFollowup");
-      uBox.hidden = !hasUp;
-      uBox.querySelectorAll("input").forEach(i => i.disabled = !hasUp);
-
-      const hasHold = radio("has_holdings") === "yes";
-      const hBox = document.getElementById("holdingsFollowup");
-      hBox.hidden = !hasHold;
-      hBox.querySelectorAll("input").forEach(i => i.disabled = !hasHold);
-    }
-    form.addEventListener("change", sync);
-    sync();
-  </script>
+        const stepLinks = Array.from(document.querySelectorAll(".step-link"));
+        const sections = stepLinks.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+        window.addEventListener("scroll", function () {
+            const offset = window.scrollY + 180;
+            let currentId = sections[0] ? sections[0].id : "";
+            for (const sec of sections) {
+                if (sec.offsetTop <= offset) currentId = sec.id;
+            }
+            stepLinks.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + currentId));
+        }, { passive: true });
+    </script>
 </body>
 </html>
