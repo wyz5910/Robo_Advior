@@ -57,6 +57,10 @@ def calculate(profile, max_weight, holdings):
     info = data_info(prices)
     # 使用和回測相同的一年估計窗口；當天資料用於估計，不聲稱可以當天成交。
     stats = estimates(prices.tail(253))
+    stats_json = dict(stats)
+    if "correlation" in stats_json and hasattr(stats_json["correlation"], "tolist"):
+        stats_json["correlation"] = stats_json["correlation"].tolist()
+
     portfolios = {
         model: portfolio_result(model, stats, profile["risk_aversion"], max_weight)
         for model in ("BL", "MVO")
@@ -84,7 +88,7 @@ def calculate(profile, max_weight, holdings):
             "target": item["target_value"],
             "difference": item["difference_value"],
         }
-        for item in rebalance_plan["items"]
+        for item in rebalance_plan["rows"]
     ]
 
     # 這是依市值計算的目標差額，尚未扣除實際交易成本或整股限制。
@@ -100,7 +104,7 @@ def calculate(profile, max_weight, holdings):
         "asset_types": ASSET_TYPES,
         "latest_prices": latest_prices,
         "tickers": TICKERS,
-        "stats": stats,
+        "stats": stats_json,
         "portfolios": portfolios,
         "mvp": mvp,
         "frontier": frontier,
