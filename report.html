@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="你的投資性格、行為與財務條件分析報告。">
+    <title>投資分析報告｜ROBO-ADVISOR</title>
+    <style>
+*,::before,::after{box-sizing:border-box;border-width:0;border-style:solid;border-color:#E5DDDA}html{line-height:1.5;font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft JhengHei",sans-serif}body{margin:0}h1,h2,h3,h4,p,fieldset,figure{margin:0}h1,h2,h3,h4{font-size:inherit;font-weight:inherit}fieldset{padding:0;min-width:0}legend{padding:0}a{color:inherit;text-decoration:none}button,input,select,textarea{font:inherit;color:inherit;line-height:inherit;margin:0;padding:0}button{cursor:pointer;background:transparent}button:disabled{opacity:.6;cursor:wait}input[type=radio]{accent-color:#6F3040}textarea{resize:vertical}img,canvas{display:block;max-width:100%;height:auto}table{border-collapse:collapse}th{text-align:inherit}ul{margin:0;padding:0;list-style:none}[hidden]{display:none!important}::placeholder{color:#9BA1A0}
+.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+.backdrop-blur{backdrop-filter:blur(8px)}
+.bg-\[\#3F3437\]{background-color:#3F3437}
+.bg-\[\#6F3040\]{background-color:#6F3040}
+.bg-\[\#C48678\]{background-color:#C48678}
+.bg-\[\#E5DDDA\]{background-color:#E5DDDA}
+.bg-\[\#EDE9E5\]{background-color:#EDE9E5}
+.bg-\[\#FAF8F5\]{background-color:#FAF8F5}
+.bg-\[\#FAF8F5\]\/95{background-color:#FAF8F5f2}
+.bg-\[\#FFF5E8\]{background-color:#FFF5E8}
+.bg-transparent{background-color:transparent}
+.bg-white{background-color:#fff}
+.bg-white\/30{background-color:#ffffff4d}
+.bg-white\/70{background-color:#ffffffb3}
+.block{display:block}
+.border{border-width:1px}
+.border-\[\#C48678\]{border-color:#C48678}
+.border-\[\#D8B482\]{border-color:#D8B482}
+.border-\[\#E5DDDA\]{border-color:#E5DDDA}
+.border-b{border-bottom-width:1px}
+.border-l-2{border-left-width:2px}
+.border-t{border-top-width:1px}
+.border-t-2{border-top-width:2px}
+.break-all{word-break:break-all}
+.break-words{overflow-wrap:break-word}
+.cursor-pointer{cursor:pointer}
+.flex{display:flex}
+.flex-col{flex-direction:column}
+.flex-wrap{flex-wrap:wrap}
+.focus-within\:bg-white\/30:focus-within{background-color:#ffffff4d}
+.focus-within\:border-\[\#8C7851\]:focus-within{border-color:#8C7851}
+.focus\:bg-\[\#3F3437\]:focus{background-color:#3F3437}
+.focus\:bg-white\/60:focus{background-color:#ffffff99}
+.focus\:border-\[\#758B78\]:focus{border-color:#758B78}
+.focus\:fixed:focus{position:fixed}
+.focus\:font-semibold:focus{font-weight:600}
+.focus\:left-4:focus{left:1rem}
+.focus\:not-sr-only:focus{position:static;width:auto;height:auto;padding:0;margin:0;overflow:visible;clip:auto;white-space:normal}
+.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}
+.focus\:px-5:focus{padding-left:1.25rem;padding-right:1.25rem}
+.focus\:py-3:focus{padding-top:0.75rem;padding-bottom:0.75rem}
+.focus\:ring-4:focus{box-shadow:0 0 0 4px var(--ring-color,#ead5cf)}
+.focus\:ring-\[\#ead5cf\]:focus{--ring-color:#ead5cf}
+.focus\:rounded-full:focus{border-radius:9999px}
+.focus\:text-sm:focus{font-size:.875rem;line-height:1.25rem}
+.focus\:text-white:focus{color:#fff}
+.focus\:top-4:focus{top:1rem}
+.focus\:z-50:focus{z-index:50}
+.font-bold{font-weight:700}
+.font-light{font-weight:300}
+.font-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.font-normal{font-weight:400}
+.font-semibold{font-weight:600}
+.gap-10{gap:2.5rem}
+.gap-3{gap:0.75rem}
+.gap-4{gap:1rem}
+.gap-5{gap:1.25rem}
+.gap-6{gap:1.5rem}
+.grid{display:grid}
+.group:hover .group-hover\:border-\[\#C48678\]{border-color:#C48678}
+.h-1\.5{height:0.375rem}
+.h-2{height:0.5rem}
+.h-\[320px\]{height:320px}
+.h-full{height:100%}
+.hidden{display:none}
+.hover\:-translate-y-0\.5:hover{transform:translateY(-.125rem)}
+.hover\:bg-\[\#6F3040\]:hover{background-color:#6F3040}
+.inline-flex{display:inline-flex}
+.items-baseline{align-items:baseline}
+.items-center{align-items:center}
+.items-end{align-items:flex-end}
+.items-start{align-items:flex-start}
+.items-stretch{align-items:stretch}
+.justify-between{justify-content:space-between}
+.justify-center{justify-content:center}
+.leading-5{line-height:1.25rem}
+.leading-6{line-height:1.5rem}
+.leading-7{line-height:1.75rem}
+.leading-8{line-height:2rem}
+.leading-\[1\.1\]{line-height:1.1}
+.leading-none{line-height:1}
+.leading-tight{line-height:1.25}
+.list-disc{list-style-type:disc}
+.max-w-2xl{max-width:42rem}
+.max-w-3xl{max-width:48rem}
+.max-w-4xl{max-width:56rem}
+.max-w-6xl{max-width:72rem}
+.max-w-lg{max-width:32rem}
+.max-w-md{max-width:28rem}
+.max-w-xs{max-width:20rem}
+.mb-10{margin-bottom:2.5rem}
+.mb-2{margin-bottom:0.5rem}
+.mb-5{margin-bottom:1.25rem}
+.min-h-12{min-height:3rem}
+.min-h-14{min-height:3.5rem}
+.min-w-\[540px\]{min-width:540px}
+.min-w-\[620px\]{min-width:620px}
+.ml-1{margin-left:0.25rem}
+.ml-2{margin-left:0.5rem}
+.mt-1{margin-top:0.25rem}
+.mt-2{margin-top:0.5rem}
+.mt-3{margin-top:0.75rem}
+.mt-4{margin-top:1rem}
+.mt-5{margin-top:1.25rem}
+.mt-6{margin-top:1.5rem}
+.mt-7{margin-top:1.75rem}
+.mt-8{margin-top:2rem}
+.mx-auto{margin-left:auto;margin-right:auto}
+.outline-none{outline:2px solid transparent;outline-offset:2px}
+.overflow-hidden{overflow:hidden}
+.overflow-x-auto{overflow-x:auto}
+.p-3{padding:0.75rem}
+.p-4{padding:1rem}
+.p-5{padding:1.25rem}
+.pb-20{padding-bottom:5rem}
+.peer:checked ~ .peer-checked\:bg-\[\#F5E9E5\]{background-color:#F5E9E5}
+.peer:checked ~ .peer-checked\:border-\[\#C48678\]{border-color:#C48678}
+.peer:focus-visible ~ .peer-focus-visible\:ring-4{box-shadow:0 0 0 4px var(--ring-color,#ead5cf)}
+.peer:focus-visible ~ .peer-focus-visible\:ring-\[\#ead5cf\]{--ring-color:#ead5cf}
+.pl-5{padding-left:1.25rem}
+.pl-6{padding-left:1.5rem}
+.placeholder\:text-\[\#9BA1A0\]::placeholder{color:#9BA1A0}
+.pt-4{padding-top:1rem}
+.pt-8{padding-top:2rem}
+.px-4{padding-left:1rem;padding-right:1rem}
+.px-6{padding-left:1.5rem;padding-right:1.5rem}
+.px-8{padding-left:2rem;padding-right:2rem}
+.py-10{padding-top:2.5rem;padding-bottom:2.5rem}
+.py-12{padding-top:3rem;padding-bottom:3rem}
+.py-14{padding-top:3.5rem;padding-bottom:3.5rem}
+.py-16{padding-top:4rem;padding-bottom:4rem}
+.py-3{padding-top:0.75rem;padding-bottom:0.75rem}
+.py-4{padding-top:1rem;padding-bottom:1rem}
+.py-5{padding-top:1.25rem;padding-bottom:1.25rem}
+.py-8{padding-top:2rem;padding-bottom:2rem}
+.resize-y{resize:vertical}
+.rounded-2xl{border-radius:1rem}
+.rounded-3xl{border-radius:1.5rem}
+.rounded-full{border-radius:9999px}
+.rounded-xl{border-radius:.75rem}
+.shadow-\[0_10px_24px_rgba\(63\,52\,55\,0\.16\)\]{box-shadow:0 10px 24px rgba(63,52,55,0.16)}
+.shrink-0{flex-shrink:0}
+.space-y-10 > :not([hidden]) ~ :not([hidden]){margin-top:2.5rem;margin-bottom:0}
+.space-y-2 > :not([hidden]) ~ :not([hidden]){margin-top:0.5rem;margin-bottom:0}
+.space-y-3 > :not([hidden]) ~ :not([hidden]){margin-top:0.75rem;margin-bottom:0}
+.space-y-5 > :not([hidden]) ~ :not([hidden]){margin-top:1.25rem;margin-bottom:0}
+.space-y-7 > :not([hidden]) ~ :not([hidden]){margin-top:1.75rem;margin-bottom:0}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}
+.sticky{position:sticky}
+.text-2xl{font-size:1.5rem;line-height:2rem}
+.text-3xl{font-size:1.875rem;line-height:2.25rem}
+.text-4xl{font-size:2.25rem;line-height:2.5rem}
+.text-5xl{font-size:3rem;line-height:1}
+.text-\[\#263B50\]{color:#263B50}
+.text-\[\#3F3437\]{color:#3F3437}
+.text-\[\#40576B\]{color:#40576B}
+.text-\[\#674B2C\]{color:#674B2C}
+.text-\[\#6F3040\]{color:#6F3040}
+.text-\[\#716040\]{color:#716040}
+.text-\[\#758B78\]{color:#758B78}
+.text-\[\#786F70\]{color:#786F70}
+.text-\[\#849294\]{color:#849294}
+.text-\[\#8C7851\]{color:#8C7851}
+.text-\[\#9BA1A0\]{color:#9BA1A0}
+.text-\[\#9BAE91\]{color:#9BAE91}
+.text-\[\#C48678\]{color:#C48678}
+.text-base{font-size:1rem;line-height:1.5rem}
+.text-left{text-align:left}
+.text-lg{font-size:1.125rem;line-height:1.75rem}
+.text-right{text-align:right}
+.text-sm{font-size:.875rem;line-height:1.25rem}
+.text-white{color:#fff}
+.text-xl{font-size:1.25rem;line-height:1.75rem}
+.text-xs{font-size:.75rem;line-height:1rem}
+.top-0{top:0}
+.tracking-\[-0\.03em\]{letter-spacing:-0.03em}
+.tracking-\[0\.04em\]{letter-spacing:0.04em}
+.tracking-\[0\.06em\]{letter-spacing:0.06em}
+.tracking-\[0\.08em\]{letter-spacing:0.08em}
+.tracking-\[0\.12em\]{letter-spacing:0.12em}
+.tracking-\[0\.16em\]{letter-spacing:0.16em}
+.tracking-\[0\.18em\]{letter-spacing:0.18em}
+.tracking-\[0\.1em\]{letter-spacing:0.1em}
+.tracking-\[0\.24em\]{letter-spacing:0.24em}
+.tracking-tight{letter-spacing:-.025em}
+.tracking-widest{letter-spacing:.1em}
+.transition{transition:color .15s,background-color .15s,border-color .15s,box-shadow .15s,transform .15s}
+.w-full{width:100%}
+.whitespace-pre-wrap{white-space:pre-wrap}
+.z-20{z-index:20}
+@media(min-width:640px){.sm\:block{display:block}}
+@media(min-width:640px){.sm\:col-span-2{grid-column:span 2 / span 2}}
+@media(min-width:640px){.sm\:flex-row{flex-direction:row}}
+@media(min-width:640px){.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:640px){.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:640px){.sm\:hidden{display:none}}
+@media(min-width:640px){.sm\:items-center{align-items:center}}
+@media(min-width:640px){.sm\:justify-between{justify-content:space-between}}
+@media(min-width:640px){.sm\:p-8{padding:2rem}}
+@media(min-width:640px){.sm\:py-20{padding-top:5rem;padding-bottom:5rem}}
+@media(min-width:640px){.sm\:shrink-0{flex-shrink:0}}
+@media(min-width:640px){.sm\:text-4xl{font-size:2.25rem;line-height:2.5rem}}
+@media(min-width:640px){.sm\:text-5xl{font-size:3rem;line-height:1}}
+@media(min-width:640px){.sm\:text-6xl{font-size:3.75rem;line-height:1}}
+@media(min-width:640px){.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}}
+@media(min-width:1024px){.lg\:gap-16{gap:4rem}}
+@media(min-width:1024px){.lg\:grid-cols-\[1fr_auto\]{grid-template-columns:1fr auto}}
+@media(min-width:1024px){.lg\:items-end{align-items:flex-end}}
+@media(min-width:1024px){.lg\:mb-1{margin-bottom:0.25rem}}
+@media(min-width:1024px){.lg\:mb-2{margin-bottom:0.5rem}}
+@media(min-width:1024px){.lg\:min-w-\[250px\]{min-width:250px}}
+@media(min-width:1024px){.lg\:pb-24{padding-bottom:6rem}}
+@media(min-width:1024px){.lg\:px-8{padding-left:2rem;padding-right:2rem}}
+@media(min-width:1024px){.lg\:py-16{padding-top:4rem;padding-bottom:4rem}}
+@media(min-width:1024px){.lg\:text-7xl{font-size:4.5rem;line-height:1}}
+
+        [hidden]{display:none!important}.screen-hidden{display:none}.allocation-bar{transition:width .8s ease}img{height:auto}
+        @media print{.chart-image,.screen-hidden{display:block!important}.js-chart{display:none!important}details>section{display:block!important}summary{display:none}section{break-inside:auto}.chart-image{break-inside:avoid}}
+
+        ::selection {background: #ead5cf;color: #3F3437;}
+        :focus-visible {outline: 3px solid #C48678;outline-offset: 3px;}
+  
+        @media print {
+            body {
+                background-color:#ffffff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .no-print {
+                display: none !important;
+            }
+            header {
+                position: static !important;
+            }
+            main {
+                padding: 0 !important;
+                max-width: 100% !important;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-[#FAF8F5] text-[#786F70] antialiased">
+    <a href="#report" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#3F3437] focus:px-5 focus:py-3 focus:text-sm focus:font-semibold focus:text-white">跳至報告內容</a>
+
+    <header class="border-b border-[#E5DDDA] bg-[#FAF8F5]/95 backdrop-blur">
+        <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-5 lg:px-8">
+            <a href="/" class="text-xs font-semibold tracking-[0.18em] text-[#263B50]">ROBO-ADVISOR</a>
+            <p class="hidden text-xs tracking-[0.12em] text-[#9BA1A0] sm:block">你的專屬投資檢視</p>
+        </div>
+    </header>
+
+{% if upload_only %}
+    <main class="mx-auto max-w-4xl px-6 py-16">
+    <p class="text-xs font-bold tracking-widest text-[#C48678]">SAVED REPORT</p><h1 class="mt-3 text-4xl font-semibold text-[#3F3437]">查看已保存的報告</h1>
+    <p class="mt-5 text-sm leading-7">上傳你在報告頁下載的 JSON，會使用當時的問卷與行情驗證原配置。此功能獨立於新問卷。</p>
+    {% if error %}<p role="alert" class="mt-5 rounded-2xl border border-[#D8B482] bg-[#FFF5E8] p-5 text-sm">{{ error }}</p>{% endif %}
+    <form action="/reproduce" method="POST" enctype="multipart/form-data" class="mt-6 rounded-2xl border border-[#E5DDDA] p-5"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label class="block text-sm font-semibold">已保存的 JSON 檔案<input type="file" name="replay_file" accept=".json,application/json" required class="mt-4 block w-full text-sm"></label><button class="mt-5 rounded-full bg-[#6F3040] px-6 py-3 text-sm font-semibold text-white">重現報告</button></form>
+    <a href="/" class="mt-6 inline-flex text-sm font-semibold text-[#6F3040]">填寫新問卷 →</a>
+    </main>
+{% else %}
+    <main id="report" class="mx-auto max-w-6xl px-6 pb-20 lg:px-8 lg:pb-24">
+        <section class="grid gap-10 border-b border-[#E5DDDA] py-16 sm:py-20 lg:grid-cols-[1fr_auto] lg:items-end lg:gap-16">
+            <div class="space-y-7">
+                <p class="text-xs font-bold tracking-[0.24em] text-[#3F3437]">INVESTMENT ANALYSIS</p>
+                <h1 class="max-w-3xl text-5xl font-semibold leading-[1.1] tracking-[0.06em] text-[#3F3437] sm:text-6xl lg:text-7xl">投資分析報告</h1>
+                <p class="max-w-3xl text-base leading-8 tracking-[0.08em] text-[#786F70] sm:text-lg">依照你的投資性格與財務條件整理的評估結果。</p>
+            </div>
+            <div class="border-l-2 border-[#C48678] pl-6 lg:mb-1 lg:min-w-[250px]">
+                <p class="text-xs font-bold tracking-[0.16em] text-[#786F70]">你的投資類型</p>
+                <p class="mt-2 text-4xl font-bold leading-tight tracking-[0.04em] text-[#6F3040] sm:text-5xl">{{ result.policy.name }}</p>
+                {% if result.type_reason %}
+                <p class="mt-2 max-w-xs text-sm leading-6 text-[#786F70]">{{result.type_reason}}</p>
+                {% endif %}
+                <div class="mt-4 text-sm leading-7 text-[#786F70]">
+                <p>每月結餘：{{ "{:,.0f}".format(result.monthly_surplus) }} 元</p>
+
+                {% if result.monthly_need > 0 %}
+                <p>預備金可支應：約 {{ "%.1f"|format(result.emergency_months) }} 個月</p>
+                <p>距 {{ result.emergency_target }} 個月目標：{{ "{:,.0f}".format(result.emergency_gap) }} 元</p>
+                {% else %}
+                <p>無法計算預備金月數，請確認每月支出資料。</p>
+                {% endif %}
+            </div>
+                <div class="mt-5 border-t border-[#E5DDDA] pt-4">
+                    <div class="flex items-baseline justify-between gap-4">
+                        <p class="text-xs font-semibold tracking-[0.12em] text-[#786F70]">問卷分數（非報酬率）</p>
+                        <p class="text-2xl font-semibold leading-none tracking-[-0.03em] text-[#3F3437]">{{result.score}}<span class="ml-1 text-xs font-normal text-[#786F70]">/ 100</span></p>
+                    </div>
+                    <p class="mt-2 text-xs leading-5 text-[#786F70]">分數用於評估風險；若財務條件需要留意，類型可能調整為保守型。</p>
+                    <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-[#E5DDDA]" role="progressbar" aria-label="總體評分進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{result.score}}">
+                        <div class="h-full rounded-full bg-[#C48678]" style="width: {{ result.score }}%"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="mx-auto max-w-4xl">
+            {% if scenario_label %}<div class="mt-8 rounded-2xl border border-[#C48678] p-5"><strong>條件變動試算：{{ scenario_label }}</strong><p class="mt-3 text-sm leading-7">使用原報告行情，原報告仍保留。這是假設條件已改變的結果；新增預備金或還款減少需要另外的資金來源，不表示現在已能提高投入。</p><p class="mt-3 text-xs font-mono break-all">原報告編號 {{ inputs.original_report_id[:20] }}</p></div>{% endif %}
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="quick-answer-heading">
+                <p class="text-xs font-bold tracking-widest text-[#C48678]">YOUR NEXT STEP</p>
+                <h2 id="quick-answer-heading" class="mt-2 text-3xl font-bold text-[#3F3437]">先看你的配置與下一步</h2>
+                {% if analysis.market_available %}
+                <div class="mt-6 grid gap-4 sm:grid-cols-3">
+                {% for label,value in [('股票 ETF',analysis.portfolio.equity_weight),('債券 ETF',analysis.portfolio.bond_weight),('黃金期貨 ETF',analysis.portfolio.gold_weight)] %}<div class="rounded-2xl border border-[#E5DDDA] p-5"><p class="text-xs">{{ label }}</p><p class="mt-3 text-3xl font-semibold text-[#6F3040]">{{ '%.2f'|format(value*100) }}%</p></div>{% endfor %}</div>
+                <p class="mt-5 text-sm leading-7">八檔 ETF 合計 100%。依你的期限、行為反應與財務能力選擇風險，再用經收縮的報酬與共變異數求配置。這個比例只描述投資範圍。</p>
+                <p class="mt-4 text-sm leading-7">現在可以做什麼：{% if result.funding.investable <= 0 %}本次沒有可投入餘額，先看 ETF 比例；等有可承受損失的資金再買入。{% else %}本次新增資金可投入 {{ '{:,.0f}'.format(result.funding.investable) }} 元，先核對價格與費用，再看下方整股與零股試算。{% endif %}</p>
+                {% if analysis.simulation and analysis.simulation.goal_probability is not none %}<p class="mt-4 text-sm leading-7"><strong>你最在意的目標：</strong>{{ result.simulation.goal_name }}，{{ analysis.simulation.years }} 年後目標 {{ '{:,.0f}'.format(analysis.simulation.goal) }} 元。模型情境中達標比例 {{ '%.1f'|format(analysis.simulation.goal_probability*100) }}%，中位數 {{ '{:,.0f}'.format(analysis.simulation.median_final) }} 元。這不是實際達標機率或承諾；完整壓力情境與假設在下方。</p>{% endif %}
+                {% else %}<p role="alert" class="mt-5 rounded-2xl border border-[#D8B482] bg-[#FFF5E8] p-5 text-sm leading-7">{{ analysis.reason }} 此時無法可靠計算 ETF 比例；請執行資料更新與啟動檢查後再評估。</p>{% endif %}
+                {% if archived %}<p class="mt-4 text-sm leading-7 text-[#6F3040]">這是封存報告，使用 {{ analysis.data_as_of or '封存的資料狀態' }}，不代表今天的行情。{% if scenario_label %}這份試算只改所選條件，原報告保持不變。{% else %}相同版本環境已核對原配置與股數試算。{% endif %}</p>{% endif %}
+                {% if concerns %}<div class="mt-5 rounded-2xl border border-[#D8B482] bg-[#FFF5E8] p-5 text-sm leading-7"><strong>你的條件與配置限制</strong><ul class="mt-3 list-disc pl-5">{% for reason in concerns %}<li>{{ reason }}</li>{% endfor %}</ul></div>{% endif %}
+                {% for warning in result.financial_warnings %}<p class="mt-3 text-sm leading-7">{{ warning }}</p>{% endfor %}
+                <ul class="mt-5 list-disc pl-5 text-sm leading-7">{% for step in result.next_steps %}<li>{{ step }}</li>{% endfor %}</ul>
+            </section>
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="funding-heading">
+                <h2 id="funding-heading" class="text-2xl font-bold text-[#3F3437]">本次新增資金的可投入金額</h2>
+                <p class="mt-4 text-sm leading-7">本次新增資金 {{ '{:,.0f}'.format(result.funding.total) }} 元。必要生活、近期支出、預備金差額與高利負債用途屬於投資範圍之外，不加入配置權重。已有 ETF 不被當作可立即支應生活費的資金，也不自動賣出。</p>
+                <div class="mt-5 overflow-x-auto rounded-2xl border border-[#E5DDDA]"><table class="w-full min-w-[540px] text-sm"><thead><tr class="border-b border-[#E5DDDA]"><th class="p-4">用途</th><th class="p-4 text-right">安排金額</th><th class="p-4 text-right">仍不足</th></tr></thead><tbody>{% for row in result.funding.rows %}<tr class="border-b border-[#E5DDDA]"><td class="p-4">{{ row.label }}</td><td class="p-4 text-right">{{ '{:,.0f}'.format(row.amount) }} 元</td><td class="p-4 text-right">{{ '{:,.0f}'.format(row.gap) }} 元</td></tr>{% endfor %}</tbody></table></div>
+                <p class="mt-4 text-xs leading-6">依順序安排三個月收支缺口、近期支出、預備金差額、高利負債，避免同一筆錢重複計算。這些用途尚未實際執行；本程式不轉帳、不還款、不下單。</p>
+            </section>
+            {% if analysis.market_available %}{% set portfolio=analysis.portfolio %}
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="allocation-heading">
+                <h2 id="allocation-heading" class="text-2xl font-bold text-[#3F3437]">你的八檔 ETF 配置</h2>
+                <p class="mt-4 text-sm leading-7">行情截至 {{ analysis.data_as_of }}；台股上限 {{ '%.0f'|format(config.taiwan_equity_cap*100) }}%、美股上限 {{ '%.0f'|format(config.us_equity_cap*100) }}%、黃金上限 {{ '%.0f'|format(config.gold_cap*100) }}%。估計區間 {{ portfolio.estimation_start }} 至 {{ analysis.data_as_of }}。單一 ETF 上限 {{ '%.0f'|format(cap*100) }}%；股票類合計有效上限 {{ '%.2f'|format(portfolio.limits.effective_equity_cap*100) }}%。股票 ETF 可能重複持股，檔數不等於完全分散。</p>
+                <div class="mt-6 rounded-3xl border border-[#E5DDDA] bg-white/70 p-5"><div class="flex justify-between"><h3 class="font-semibold">配置比例</h3><a download="我的ETF配置.svg" href="{{ images.allocation }}" class="text-xs text-[#6F3040] no-print">下載圖片 ↓</a></div><img class="chart-image mt-4 w-full" src="{{ images.allocation }}" alt="八檔 ETF 配置，合計百分之百" data-chart-fallback="allocationChart"></div>
+                <div class="mt-5 overflow-x-auto rounded-2xl border border-[#E5DDDA]"><table class="w-full min-w-[540px] text-sm"><thead><tr class="border-b border-[#E5DDDA]"><th class="p-4">ETF</th><th class="p-4 text-right">權重</th><th class="p-4 text-right">估計風險貢獻</th></tr></thead><tbody>{% for ticker,weight in portfolio.weights.items() %}<tr class="border-b border-[#E5DDDA]"><td class="p-4">{{ assets[ticker].name }}<br><span class="text-xs">{{ ticker }}</span></td><td class="p-4 text-right">{{ '%.2f'|format(weight*100) }}%</td><td class="p-4 text-right">{{ '%.2f'|format(portfolio.risk_contributions[ticker]*100) }}%</td></tr>{% endfor %}</tbody></table></div>
+                <div class="mt-6 grid gap-4 sm:grid-cols-3">{% for label,value in [('模型年化報酬',portfolio['return']),('估計年化波動',portfolio.vol),('限制下最低波動',portfolio.limits.minimum_vol)] %}<div class="rounded-2xl border border-[#E5DDDA] p-5"><p class="text-xs">{{ label }}</p><p class="mt-2 text-2xl font-semibold text-[#6F3040]">{{ '%.2f'|format(value*100) }}%</p></div>{% endfor %}</div>
+                <p class="mt-4 text-xs leading-6">你的期望波動 {{ '%.2f'|format(portfolio.limits.requested_vol*100) }}%；年化波動描述漲跌幅度，並非最大虧損。風險貢獻可能為負，表示估計的分散效果。模型報酬不是承諾，長天期美債有利率與匯率風險，黃金期貨有轉倉與追蹤風險；兩者都不是保本替代品。</p>
+            </section>
+                <p class="mt-4 text-sm leading-7">市場集中度：台股 {{ '%.2f'|format(portfolio.taiwan_equity_weight*100) }}%、美股 {{ '%.2f'|format(portfolio.us_equity_weight*100) }}%。這些分類依 ETF 指數曝險，沒有逐筆穿透所有成分股。</p>
+                {% if portfolio.limits.alternative %}<details class="mt-5 rounded-2xl border border-[#E5DDDA] p-5"><summary class="cursor-pointer text-sm font-semibold text-[#6F3040]">比較方案：若放寬股票偏好，最低波動會如何？</summary><p class="mt-3 text-sm leading-7">只放寬個人股票上限，仍保留單檔、台股、美股與黃金限制。比較方案波動 {{ '%.2f'|format(portfolio.limits.alternative.vol*100) }}%、股票 {{ '%.2f'|format(portfolio.limits.alternative.equity*100) }}%。{% if portfolio.limits.alternative.exceeds_personal_stock_limit %}它超過你的股票偏好，因此不作為推薦配置，不帶入買入表或模擬。{% endif %}</p><div class="mt-3 grid gap-3 sm:grid-cols-2">{% for ticker,weight in portfolio.limits.alternative.weights.items() %}<p class="text-sm">{{ assets[ticker].name }}：{{ '%.2f'|format(weight*100) }}%</p>{% endfor %}</div></details>{% endif %}
+            {% endif %}
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="sensitivity-heading">
+                <h2 id="sensitivity-heading" class="text-2xl font-bold text-[#3F3437]">改哪個條件，會改變結果？</h2>
+                <p class="mt-4 text-sm leading-7">每次只改一項條件，使用同一份封存行情。風險已受其他較低條件限制時，改一項可能不改變比例；可投入金額仍可能變化。</p>
+                {% if sensitivity and analysis.market_available %}<div class="mt-5 overflow-x-auto rounded-2xl border border-[#E5DDDA]"><table class="w-full min-w-[540px] text-sm"><thead><tr class="border-b border-[#E5DDDA]"><th class="p-4">條件</th><th class="p-4 text-right">股票比例</th><th class="p-4 text-right">估計波動</th><th class="p-4 text-right">新增可投入</th></tr></thead><tbody><tr class="border-b border-[#E5DDDA]"><td class="p-4">這份報告</td><td class="p-4 text-right">{{ '%.2f'|format(analysis.portfolio.equity_weight*100) }}%</td><td class="p-4 text-right">{{ '%.2f'|format(analysis.portfolio.vol*100) }}%</td><td class="p-4 text-right">{{ '{:,.0f}'.format(result.funding.investable) }} 元</td></tr>{% for item in sensitivity %}<tr class="border-b border-[#E5DDDA]"><td class="p-4">{{ item.label }}</td>{% if item.error %}<td class="p-4" colspan="3">{{ item.error }}</td>{% else %}<td class="p-4 text-right">{{ '%.2f'|format(item.equity*100) }}%<br><span class="text-xs">{{ '%+.2f'|format((item.equity-analysis.portfolio.equity_weight)*100) }} 個百分點</span></td><td class="p-4 text-right">{{ '%.2f'|format(item.vol*100) }}%</td><td class="p-4 text-right">{{ '{:,.0f}'.format(item.investable) }} 元</td>{% endif %}</tr>{% endfor %}</tbody></table></div>
+                <div class="mt-5 flex flex-wrap gap-3 no-print">{% for item in sensitivity if not item.error %}<form action="/scenario" method="POST" target="_blank" rel="noopener"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="report_package" value="{{ package|tojson|forceescape }}"><input type="hidden" name="scenario" value="{{ item.key }}"><button class="rounded-full bg-[#6F3040] px-6 py-3 text-sm font-semibold text-white">{{ item.label }} →</button></form>{% endfor %}</div>{% else %}<p class="mt-4 text-sm">有效行情與模型就緒後才提供條件比較。</p>{% endif %}
+                <p class="mt-4 text-xs leading-6">「預備金增加」假設另有 3 萬元，不能從本次投入重複計算；「期限延長」只改一級期限，其他答案不變；「還款減少」只改月付，不代表總負債下降。按鈕在新分頁產生試算報告，原報告保留。</p>
+            </section>
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="why-heading"><h2 id="why-heading" class="text-2xl font-bold text-[#3F3437]">為什麼這樣配置？</h2><p class="mt-4 text-sm leading-7">風險意願 {{ '%.3f'|format(policy.willingness) }}、財務承受能力 {{ '%.3f'|format(policy.capacity) }}，再受類型與追問限制，採個人分數 {{ '%.3f'|format(policy.personal_score) }}。這些條件改變股票上限、風險厭惡與期望波動；模型在可行限制下求八檔 ETF 比例。財務金額另決定新增可投入預算，比例不因金額大就自動提高風險。</p>
+                {% for detail in result.follow_up_details %}<div class="mt-5 rounded-2xl border border-[#E5DDDA] p-5"><h3 class="text-sm font-semibold">{{ detail.question }}</h3><p class="mt-3 text-sm leading-7">{{ detail.answer }}</p><p class="mt-2 text-xs leading-6">如何影響：{{ detail.effect }}</p></div>{% endfor %}
+            </section>
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="rebalance-heading"><h2 id="rebalance-heading" class="text-2xl font-bold text-[#3F3437]">配置金額與帳戶檢視</h2>
+                {% if plan and not plan.unaffordable %}<p class="mt-4 text-sm leading-7">ETF 持倉加新增可投入資金 {{ '{:,.2f}'.format(plan.total) }} 元，估計成本 {{ '{:,.2f}'.format(plan.cost) }} 元，配置目標總值 {{ '{:,.2f}'.format(plan.net) }} 元。這是含可能賣出的比例調整參考；不是下單表。</p><div class="mt-5 overflow-x-auto rounded-2xl border border-[#E5DDDA]"><table class="w-full min-w-[620px] text-sm"><thead><tr class="border-b border-[#E5DDDA]"><th class="p-4">ETF</th><th class="p-4 text-right">目前市值</th><th class="p-4 text-right">目標市值</th><th class="p-4 text-right">參考調整</th></tr></thead><tbody>{% for row in plan.rows %}<tr class="border-b border-[#E5DDDA]"><td class="p-4">{{ assets[row.ticker].name }}</td><td class="p-4 text-right">{{ '{:,.2f}'.format(row.current) }}</td><td class="p-4 text-right">{{ '{:,.2f}'.format(row.target) }}</td><td class="p-4 text-right">{{ '{:+,.2f}'.format(row.difference) }}</td></tr>{% endfor %}</tbody></table></div>{% elif plan %}<p class="mt-4 text-sm">資金不足以支應估計最低費用；比例照常提供，暫不安排調整金額。</p>{% else %}<p class="mt-4 text-sm">目前沒有可調整預算或模型未就緒。</p>{% endif %}
+                <p class="mt-4 text-xs leading-6">手續費 {{ '%.4f'|format(config.commission_rate*100) }}%（每檔最低 {{ config.minimum_commission|int }} 元）、滑價 {{ '%.3f'|format(config.slippage_rate*100) }}%、統一預留賣出稅 {{ '%.3f'|format(config.sell_tax_rate*100) }}%。實際稅制與券商費率可能不同；此表未處理股數進位。</p>
+            </section>
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="purchase-heading"><h2 id="purchase-heading" class="text-2xl font-bold text-[#3F3437]">實際買入參考：整股與零股</h2><p class="mt-4 text-sm leading-7">只使用本次新增可投入預算補足 ETF 配置，不自動賣出原持倉。股數向下取整，1 張為 1,000 股；費用與整數股限制造成的零頭列為「未投入餘額」，不屬於推薦配置。</p>
+                {% if purchases.ready %}<p class="mt-4 text-sm leading-7">參考價格：{{ purchases.source }} · {{ purchases.as_of }}。投入預算 {{ '{:,.2f}'.format(purchases.budget) }} 元，估計支出 {{ '{:,.2f}'.format(purchases.spent) }} 元（含費用 {{ '{:,.2f}'.format(purchases.cost) }} 元），未投入餘額 {{ '{:,.2f}'.format(purchases.uninvested) }} 元。</p>{% if purchases.rows %}<div class="mt-5 overflow-x-auto rounded-2xl border border-[#E5DDDA]"><table class="w-full min-w-[620px] text-sm"><thead><tr class="border-b border-[#E5DDDA]"><th class="p-4">ETF</th><th class="p-4 text-right">參考價</th><th class="p-4 text-right">股數</th><th class="p-4 text-right">含費用支出</th></tr></thead><tbody>{% for row in purchases.rows %}<tr class="border-b border-[#E5DDDA]"><td class="p-4">{{ assets[row.ticker].name }}</td><td class="p-4 text-right">{{ '%.2f'|format(row.price) }}</td><td class="p-4 text-right">{{ row.shares }} 股<br><span class="text-xs">{{ row.lots }} 張＋{{ row.odd_shares }} 零股</span></td><td class="p-4 text-right">{{ '{:,.2f}'.format(row.total) }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="mt-4 text-sm">目前沒有可執行的新增買入，請核對預算、股價、費用與持倉。</p>{% endif %}{% for warning in purchases.warnings + purchases.skipped %}<p class="mt-3 text-sm leading-7">{{ warning }}</p>{% endfor %}{% else %}<p class="mt-4 text-sm leading-7">{{ purchases.reason }}</p>{% endif %}
+                <details class="mt-6 no-print"><summary class="cursor-pointer text-sm font-semibold text-[#6F3040]">輸入或更新參考股價</summary><p class="mt-3 text-xs leading-6">填即時或最近未調整收盤價，八檔需全部填寫。送出會使用目前行情產生新報告；封存報告保留原價格。</p><form action="/adjust" method="POST" class="mt-4"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="assessment" value="{{ inputs|tojson|forceescape }}"><input type="hidden" name="quote_mode" value="manual">{% for ticker,amount in holdings.items() %}<input type="hidden" name="holding_{{ ticker }}" value="{{ amount }}">{% endfor %}<div class="grid gap-4 sm:grid-cols-2">{% for ticker in assets %}<label class="text-sm">{{ assets[ticker].name }}<input type="number" name="quote_{{ ticker }}" min="0.0001" max="1000000000000" step="0.0001" required value="{{ inputs.get('quote_'+ticker,'') }}" class="mt-2 block w-full rounded-xl border border-[#E5DDDA] p-3"></label>{% endfor %}</div><label class="mt-4 block text-sm">參考價格日期<input type="date" name="quote_as_of" required value="{{ inputs.get('quote_as_of','') }}" class="mt-2 block rounded-xl border border-[#E5DDDA] p-3"></label><button class="mt-5 rounded-full bg-[#6F3040] px-6 py-3 text-sm font-semibold text-white">更新價格與買入試算</button></form></details>
+                <p class="mt-4 text-xs leading-6">費用超過交易額 1% 時略過，不把略過金額轉去集中買另一檔。成交價格與零股費率可能不同，下單前需重算。買入後權重可能因股數與持倉限制偏離模型比例。</p>
+            </section>
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="backtest-heading"><h2 id="backtest-heading" class="text-2xl font-bold text-[#3F3437]">歷史模擬 · 你的參數</h2>
+                {% if analysis.backtest %}{% set bt=analysis.backtest %}<p class="mt-4 text-sm leading-7">{{ bt.start }} 至 {{ bt.end }}，每 {{ frequency }} 個月用調整日前 252 筆報酬重算，含建倉調整 {{ bt.rebalances }} 次。模型與八檔等權基準都全額配置 ETF，使用相同費率。</p><div class="mt-6 grid gap-4 sm:grid-cols-3">{% for label,value in [('累積報酬',bt.total_return),('年化報酬',bt.annual_return),('最大回落',bt.max_drawdown)] %}<div class="rounded-2xl border border-[#E5DDDA] p-5"><p class="text-xs">{{ label }}</p><p class="mt-2 text-2xl font-semibold text-[#6F3040]">{{ '%.2f'|format(value*100) }}%</p></div>{% endfor %}</div><div class="mt-6 rounded-3xl border border-[#E5DDDA] bg-white/70 p-5"><div class="flex justify-between"><h3 class="font-semibold">資產指數走勢</h3><a download="我的歷史模擬.svg" href="{{ images.backtest }}" class="text-xs text-[#6F3040] no-print">下載圖片 ↓</a></div><img class="chart-image mt-4 w-full" src="{{ images.backtest }}" alt="你的配置與等權基準的歷史模擬，起點一百" data-chart-fallback="backtestChart"></div><p class="mt-4 text-sm leading-7">等權基準累積報酬 {{ '%.2f'|format(bt.benchmark.total_return*100) }}%，最大回落 {{ '%.2f'|format(bt.benchmark.max_drawdown*100) }}%。兩者風險不同，不保證模型勝過基準。</p>{% else %}<p class="mt-4 text-sm">需要有效行情，至少 252 筆訓練報酬與 60 筆後續報酬才顯示回測。</p>{% endif %}
+                <p class="mt-4 text-xs leading-6">只用調整前已知資料，假設前收盤價成交、配息再投入、按比例交易；包含比例費用，未計最低費用與整數股數。這是歷史模擬，不是實際績效，也不重現開盤跳空。ETF 池和目前規則有事後選擇偏誤；未來可能更差。</p>
+            </section>
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="simulation-heading"><h2 id="simulation-heading" class="text-2xl font-bold text-[#3F3437]">你的目標：10,000 條未來情境</h2>
+                {% if analysis.simulation %}{% set sim=analysis.simulation %}
+                <p class="mt-4 text-sm leading-7">{{ result.simulation.goal_name }} · {{ sim.years }} 年 · 初始 ETF 資金 {{ '{:,.0f}'.format(sim.initial_investment) }} 元 · 每月月底投入 {{ '{:,.0f}'.format(sim.monthly_contribution) }} 元。預計每月投入為 {{ '{:,.0f}'.format(result.simulation.monthly_requested) }} 元，模擬採財務條件下可用額。{% if sim.goal>0 %}目標 {{ '{:,.0f}'.format(sim.goal) }} 元。{% endif %}</p>
+                <p class="mt-4 text-sm leading-7">{% if sim.goal_probability is not none %}模型情境中，期末達標比例 {{ '%.1f'|format(sim.goal_probability*100) }}%；中位數距目標尚差 {{ '{:,.0f}'.format(sim.goal_gap_at_median) }} 元。{% else %}未填目標金額，先顯示資產可能範圍，不評估達標。{% endif %}模型情境中低於投入本金的比例 {{ '%.1f'|format(sim.probability_below_contributions*100) }}%。</p>
+                <div class="mt-6 grid gap-4 sm:grid-cols-3">{% for label,value in [('較差情境 5%',sim.percentiles['5']),('期末中位數',sim.median_final),('較佳情境 95%',sim.percentiles['95'])] %}<div class="rounded-2xl border border-[#E5DDDA] p-5"><p class="text-xs">{{ label }}</p><p class="mt-3 text-2xl font-semibold text-[#6F3040]">{{ '{:,.0f}'.format(value) }} 元</p></div>{% endfor %}</div>
+                <p class="mt-4 text-sm leading-7">投入本金合計 {{ '{:,.0f}'.format(sim.contributions) }} 元；模型漂移 {{ '%.2f'|format(sim.annual_drift*100) }}%／年。壓力情境把漂移每年降低 3 個百分點，期末中位數 {{ '{:,.0f}'.format(sim.stress_median) }} 元{% if sim.stress_goal_probability is not none %}、達標比例 {{ '%.1f'|format(sim.stress_goal_probability*100) }}%{% endif %}。</p>
+                <p class="mt-4 text-sm leading-7">如果每月比模擬基準再多投入 1,000 元，中位數為 {{ '{:,.0f}'.format(sim.monthly_plus_1000_median) }} 元{% if sim.monthly_plus_1000_probability is not none %}、達標比例 {{ '%.1f'|format(sim.monthly_plus_1000_probability*100) }}%{% endif %}。這是額外預算假設，需先確認月結餘與必要用途，不自動提高你的投入金額。</p>
+                {% for key,title in [('simulation_fan','情境資產路徑'),('simulation_histogram','期末資產分布')] %}<div class="mt-6 rounded-3xl border border-[#E5DDDA] bg-white/70 p-5"><div class="flex justify-between"><h3 class="font-semibold">{{ title }}</h3><a href="{{ images[key] }}" download="{{ title }}.svg" class="text-xs text-[#6F3040] no-print">下載圖片 ↓</a></div><img src="{{ images[key] }}" class="chart-image mt-4 w-full" alt="{{ title }}，僅為模型情境"></div>{% endfor %}
+                <ul class="mt-5 list-disc pl-5 text-xs leading-6">{% for assumption in sim.assumptions %}<li>{{ assumption }}</li>{% endfor %}</ul>
+                <p class="mt-4 text-xs leading-6">固定種子 {{ sim.seed }}；{{ sim.method }}。目標不改報酬預測或提高風險限制。每月收入可能改變，長期投資需重新評估，不把 10,000 次模擬解讀為精準預測。</p>
+                {% else %}<p class="mt-4 text-sm">有效行情與模型就緒後才能模擬；不以假資料產生目標機率。</p>{% endif %}
+            </section>
+            <details class="border-b border-[#E5DDDA] py-10"><summary class="cursor-pointer text-xl font-bold text-[#3F3437]">已有 ETF？補上帳戶資料試算調整金額</summary><p class="mt-4 text-sm leading-7">只填八檔 ETF 的目前市值，不需在問卷設定比例。未投入資金若要納入，填入問卷「本次新增可投入資金」，避免重複。送出使用目前行情產生新報告。</p><form action="/adjust" method="POST" class="mt-5"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="assessment" value="{{ inputs|tojson|forceescape }}"><div class="grid gap-4 sm:grid-cols-2">{% for ticker in assets %}<label class="text-sm">{{ assets[ticker].name }}<input type="number" name="holding_{{ ticker }}" min="0" max="1000000000000" step="0.01" value="{{ holdings[ticker] }}" class="mt-2 block w-full rounded-xl border border-[#E5DDDA] p-3"></label>{% endfor %}</div><button class="mt-5 rounded-full bg-[#6F3040] px-6 py-3 text-sm font-semibold text-white">更新帳戶並重新評估</button></form></details>
+            <section class="border-b border-[#E5DDDA] py-12" aria-labelledby="reproduce-heading"><h2 id="reproduce-heading" class="text-2xl font-bold text-[#3F3437]">保存這一次，之後能重現</h2><p class="mt-4 break-all font-mono text-xs text-[#6F3040]">報告編號 {{ package.report_id[:20] }}</p><p class="mt-3 text-sm leading-7">相同問卷、封存行情、程式與數值套件版本可重算相同配置、股數與模擬。行情更新後仍使用封存價格；程式或套件改變時會拒絕宣稱精確重現。ETF 新版不匯入舊版配置檔。</p><form action="/export/csv" method="POST" class="mt-5 no-print"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="report_package" value="{{ package|tojson|forceescape }}"><button class="rounded-full bg-[#6F3040] px-6 py-3 text-sm font-semibold text-white">匯出配置與買入 CSV ↓</button></form><button type="button" id="download-replay" class="no-print mt-5 rounded-full bg-[#6F3040] px-6 py-3 text-sm font-semibold text-white">保存報告 JSON ↓</button><p class="mt-3 text-xs leading-6">檔案含你的財務輸入，請妥善保存，不要公開上傳 GitHub。本站不保存個人報告；編號是內容校驗，不是數位簽章。</p><details class="no-print mt-6"><summary class="cursor-pointer text-sm font-semibold text-[#6F3040]">重現已保存的報告</summary><form action="/reproduce" method="POST" enctype="multipart/form-data" class="mt-4"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="file" name="replay_file" accept=".json,application/json" required class="mt-3 block w-full"><button class="mt-4 rounded-full bg-[#6F3040] px-6 py-3 text-sm font-semibold text-white">重現報告</button></form></details></section>
+            <details class="border-t border-[#E5DDDA] py-10" id="model-details"><summary class="cursor-pointer text-xl font-bold text-[#3F3437]">查看問卷分析與模型細節</summary><section class="py-10"><h2 class="text-2xl font-bold text-[#3F3437]">三維度評估</h2><div class="mt-6 grid gap-6 sm:grid-cols-3">{% for detail in result.dimension_details %}<div class="border-t-2 border-[#C48678] pt-4"><h3 class="text-sm font-semibold">{{ detail.label }}</h3><p class="mt-3 text-3xl font-semibold text-[#6F3040]">{{ detail.score }} / 100</p><p class="mt-3 text-sm leading-7">{{ detail.explanation }}</p></div>{% endfor %}</div><img src="{{ images.radar }}" class="chart-image mt-6 mx-auto w-full max-w-lg" alt="三維度評估雷達圖"></section><section class="border-t border-[#E5DDDA] py-10"><h2 class="text-2xl font-bold text-[#3F3437]">行為反應摘要</h2>{% for detail in result.behavior_details %}<div class="mt-5"><h3 class="text-sm font-semibold">{{ detail.label }}</h3><p class="mt-2 text-sm leading-7">{{ detail.explanation }}</p>{% if detail.answer %}<p class="mt-2 whitespace-pre-wrap break-words text-sm leading-7">你的說明：{{ detail.answer }}</p>{% endif %}</div>{% endfor %}<p class="mt-4 text-xs leading-6">文字補充不影響分數。問卷是規則評分，不是經驗證的心理量表。</p></section>
+            {% if analysis.market_available %}<section class="border-t border-[#E5DDDA] py-10"><h2 class="text-2xl font-bold text-[#3F3437]">模型怎麼估計？</h2><p class="mt-4 text-sm leading-7">用 252 筆報酬共變異數，加上 {{ '%.0f'|format(config.recent_covariance_weight*100) }}% 最近 63 筆估計，再做 {{ '%.0f'|format(config.covariance_shrinkage*100) }}% 對角收縮。歷史報酬信號縮向等權均衡先驗 {{ '%.0f'|format(config.mean_shrinkage*100) }}%，降低單年高報酬造成的集中；報酬估計的每日極端值縮尾，實際回測漲跌不縮尾。</p><p class="mt-4 text-sm leading-7">最佳化同時考慮報酬、共變異數風險、偏離分散參考的懲罰及可行波動限制。回測再調整時加入換手懲罰。Black–Litterman 只用於明確設定的市場觀點，預設沒有主觀觀點；不把問卷答案當成市場預測。</p><div class="mt-5 overflow-x-auto rounded-2xl border border-[#E5DDDA]"><table class="w-full min-w-[540px] text-sm"><thead><tr class="border-b border-[#E5DDDA]"><th class="p-4">ETF</th><th class="p-4 text-right">均衡先驗</th><th class="p-4 text-right">收縮後估計</th></tr></thead><tbody>{% for ticker in assets %}<tr class="border-b border-[#E5DDDA]"><td class="p-4">{{ assets[ticker].name }}</td><td class="p-4 text-right">{{ '%.2f'|format(analysis.portfolio.prior_returns[ticker]*100) }}%</td><td class="p-4 text-right">{{ '%.2f'|format(analysis.portfolio.posterior_returns[ticker]*100) }}%</td></tr>{% endfor %}</tbody></table></div><p class="mt-4 text-xs leading-6">年化基準利率 {{ '%.2f'|format(config.risk_free_rate*100) }}% 只是估計與 Sharpe 比較假設，不是配置資產。模型版本 {{ package.environment.model }}。</p></section>{% endif %}</details>
+            <footer class="no-print flex flex-col gap-5 border-t border-[#E5DDDA] pt-8 sm:flex-row sm:items-center sm:justify-between"><p class="max-w-md text-xs leading-6 text-[#849294]">僅供個人投資規劃參考，不執行交易，所有 ETF 皆可能虧損。請定期檢查資金需求與財務狀況。</p><div class="flex gap-3"><button type="button" id="print-report" class="rounded-full bg-[#6F3040] px-6 py-3 text-sm font-semibold text-white">列印 / 儲存 PDF</button><a href="/" class="rounded-full bg-[#3F3437] px-6 py-3 text-sm font-semibold text-white">重新評估 →</a></div></footer>
+        </div>
+    </main>
+    <script id="report-data" type="application/json" nonce="{{ g.nonce }}">{{ {'weights':analysis.portfolio.weights if analysis else {}, 'points':analysis.backtest.points if analysis and analysis.backtest else [], 'names':assets, 'package':package}|tojson }}</script>
+    <script nonce="{{ g.nonce }}">
+        const reportData = JSON.parse(document.getElementById('report-data').textContent);
+        const svgNS='http://www.w3.org/2000/svg';
+        function interactiveImage(id) {
+            const image=document.querySelector('[data-chart-fallback="'+id+'"]');
+            if (!image) return null;
+            const encoded=image.src.split(',')[1];
+            const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+            const parsed=new DOMParser().parseFromString(new TextDecoder().decode(bytes),'image/svg+xml');
+            if (parsed.querySelector('parsererror')) return null;
+            const svg=document.importNode(parsed.documentElement,true);
+            svg.style.width='100%';svg.style.height='auto';svg.setAttribute('role','img');svg.setAttribute('aria-label',image.alt);
+            const wrapper=document.createElement('div');wrapper.className='no-print mt-4';wrapper.appendChild(svg);
+            image.parentElement.insertBefore(wrapper,image);image.classList.add('screen-hidden');
+            return svg;
+        }
+        try {
+            const allocation=interactiveImage('allocationChart');
+            if (allocation) {
+                const nonzero=Object.entries(reportData.weights).filter(([_,w])=>w>1e-9);
+                allocation.querySelectorAll('path').forEach((path,i)=>{
+                    const item=nonzero[i];if(!item)return;
+                    const title=document.createElementNS(svgNS,'title');
+                    title.textContent=(reportData.names[item[0]]?.name||item[0])+'：'+(item[1]*100).toFixed(2)+'%';
+                    path.appendChild(title);path.style.cursor='pointer';
+                    path.addEventListener('mouseenter',()=>path.setAttribute('opacity','.72'));
+                    path.addEventListener('mouseleave',()=>path.setAttribute('opacity','1'));
+                });
+            }
+            const history=interactiveImage('backtestChart');
+            if (history&&reportData.points.length) {
+                const cursor=document.createElementNS(svgNS,'line');
+                cursor.setAttribute('y1','43');cursor.setAttribute('y2','263');cursor.setAttribute('stroke','#C48678');cursor.setAttribute('visibility','hidden');
+                const label=document.createElementNS(svgNS,'text');label.setAttribute('x','65');label.setAttribute('y','38');label.setAttribute('font-size','11');label.setAttribute('fill','#6F3040');
+                history.appendChild(cursor);history.appendChild(label);
+                history.addEventListener('pointermove',event=>{
+                    const matrix=history.getScreenCTM();if(!matrix)return;
+                    const point=history.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
+                    const local=point.matrixTransform(matrix.inverse());
+                    const index=Math.max(0,Math.min(reportData.points.length-1,Math.round((local.x-65)/660*(reportData.points.length-1))));
+                    const row=reportData.points[index],x=65+index/(reportData.points.length-1)*660;
+                    cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);cursor.setAttribute('visibility','visible');
+                    label.textContent=row.date+' · 你的配置 '+(row.value*100).toFixed(2)+' · 基準 '+(row.benchmark*100).toFixed(2);
+                });
+                history.addEventListener('pointerleave',()=>{cursor.setAttribute('visibility','hidden');label.textContent='';});
+            }
+        } catch(error) {
+            document.querySelectorAll('[data-chart-fallback]').forEach(image=>image.classList.remove('screen-hidden'));
+            console.warn('互動圖片無法初始化，保留靜態圖片',error);
+        }
+        document.getElementById('download-replay')?.addEventListener('click',()=>{const blob=new Blob([JSON.stringify(reportData.package,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='理財報告-'+reportData.package.report_id.slice(0,12)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+        const details=document.getElementById('model-details');let wasOpen=false;
+        window.addEventListener('beforeprint',()=>{wasOpen=details.open;details.open=true;});
+        window.addEventListener('afterprint',()=>{details.open=wasOpen;});
+        document.getElementById('print-report').addEventListener('click',()=>window.print());
+    </script>
+{% endif %}
+</body>
+</html>
