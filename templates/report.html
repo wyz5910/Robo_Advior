@@ -183,7 +183,7 @@
       <div>
         <p class="eyebrow">Investment Analysis Report</p>
         <h1>投資分析報告</h1>
-        <p>主配置以 Black-Litterman（BL）為準；歷史回測與相關性熱力圖置於下方分頁供檢視。</p>
+        <p>主配置以 Black-Litterman（BL）100% 滿倉 ETF 為準；歷史回測與相關性熱力圖置於下方分頁供檢視。</p>
       </div>
       <span class="mono">行情區間 {{ r.data.start }} ～ {{ r.data.end }}</span>
     </section>
@@ -248,7 +248,7 @@
         <div>
           <p class="eyebrow">Investor Profile</p>
           <div class="type-name">{{ r.profile.investor_type }}</div>
-          <p class="type-desc">單一 ETF 上限 {{ '%.0f'|format(r.max_weight*100) }}%，風險趨避係數 {{ '%.2f'|format(r.profile.risk_aversion) }}。先保留緊急預備金與近期需求，再依 BL 後驗權重配置。</p>
+          <p class="type-desc">單一 ETF 上限 {{ '%.0f'|format(r.max_weight*100) }}%，風險趨避係數 {{ '%.2f'|format(r.profile.risk_aversion) }}。先保留緊急預備金與近期需求，再依 BL 後驗權重 100% 配置於 6 檔 ETF。</p>
         </div>
         <div class="score-bar-wrap">
           <div class="score-row"><span>綜合風險指標</span><strong>{{ '%.1f'|format(r.profile.score) }} / 100</strong></div>
@@ -306,7 +306,7 @@
         {% if not r.profile.allocation_blockers %}
         <div class="section-head">
           <div>
-            <h2>BL 建議權重配置</h2>
+            <h2>BL 建議權重配置（100% 滿倉 ETF）</h2>
             <p>主配置僅展示 Black-Litterman（BL）後驗權重，方便直接對照買入與再平衡。</p>
           </div>
         </div>
@@ -322,13 +322,9 @@
                 {% for ticker in r.tickers %}
                 <tr>
                   <td><strong>{{ r.assets[ticker] }}</strong><span class="type-tag">{{ (r.asset_types or {}).get(ticker, 'ETF') }}</span></td>
-                  <td class="num"><strong>{{ '%.2f'|format(r.portfolios.BL.weights[ticker]*100) }}%</strong></td>
+                  <td class="num"><strong>{{ '%.2f'|format((r.portfolios.BL.weights.get(ticker, 0.0))*100) }}%</strong></td>
                 </tr>
                 {% endfor %}
-                <tr>
-                  <td><strong>投資帳戶現金</strong><span class="type-tag">零報酬現金</span></td>
-                  <td class="num"><strong>{{ '%.2f'|format(r.portfolios.BL.weights.CASH*100) }}%</strong></td>
-                </tr>
               </tbody>
             </table>
           </div>
@@ -341,11 +337,13 @@
               <thead><tr><th>標的</th><th class="num">BL</th><th class="num">MVO</th><th class="num">差異（BL - MVO）</th></tr></thead>
               <tbody>
                 {% for ticker in r.tickers %}
-                {% set diff = (r.portfolios.BL.weights[ticker] - r.portfolios.MVO.weights[ticker]) * 100 %}
+                {% set bl_w = r.portfolios.BL.weights.get(ticker, 0.0) %}
+                {% set mvo_w = r.portfolios.MVO.weights.get(ticker, 0.0) %}
+                {% set diff = (bl_w - mvo_w) * 100 %}
                 <tr>
                   <td>{{ r.assets[ticker] }}</td>
-                  <td class="num">{{ '%.2f'|format(r.portfolios.BL.weights[ticker]*100) }}%</td>
-                  <td class="num">{{ '%.2f'|format(r.portfolios.MVO.weights[ticker]*100) }}%</td>
+                  <td class="num">{{ '%.2f'|format(bl_w*100) }}%</td>
+                  <td class="num">{{ '%.2f'|format(mvo_w*100) }}%</td>
                   <td class="num">{{ '%+.2f'|format(diff) }}%</td>
                 </tr>
                 {% endfor %}
@@ -531,10 +529,10 @@
               charts.push(new Chart(donutEl, {
                 type: 'doughnut',
                 data: {
-                  labels: tickers.map(t => assets[t] || t).concat(['現金']),
+                  labels: tickers.map(t => assets[t] || t),
                   datasets: [{
-                    data: tickers.map(t => safeNum(bl[t]) * 100).concat([safeNum(bl.CASH) * 100]),
-                    backgroundColor: palette.concat(['#CFC9C5']),
+                    data: tickers.map(t => safeNum(bl[t]) * 100),
+                    backgroundColor: palette.slice(0, tickers.length),
                     borderWidth: 2,
                     borderColor: '#FFFFFF'
                   }]
