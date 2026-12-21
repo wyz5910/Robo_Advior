@@ -43,20 +43,58 @@ def text_from_form(request, name, label):
     return value
 
 
-def evaluate_questionnaire(request):
-    # 一、讀取四題風險問卷
-    # 每題的選項分數為 0、1、2、3 分
-    risk_answers = []
+def _horizon_score(years: float) -> float:
+    """非線性期限指標：1年≈20、3年≈50、5年≈70、10年以上=100。"""
+    if years <= 0:
+        return 0.0
+    if years < 1:
+        return years * 20.0
+    if years < 3:
+        return 20.0 + (years - 1.0) * 15.0
+    if years < 5:
+        return 50.0 + (years - 3.0) * 10.0
+    if years < 10:
+        return 70.0 + (years - 5.0) * 6.0
+    return 100.0
 
+
+def _behavior_factor(loss_action: str, feeling: str, peer_action: str) -> float:
+    """依行為與情緒作答計算折減係數，避免高風險意願被過度放大。"""
+    factor = 1.0
+
+    if loss_action == "sell_all":
+        factor *= 0.80
+    elif loss_action == "sell_some":
+        factor *= 0.92
+    elif loss_action == "unsure":
+        factor *= 0.95
+
+    if feeling == "affected":
+        factor *= 0.85
+    elif feeling == "anxious":
+        factor *= 0.90
+    elif feeling == "worried":
+        factor *= 0.96
+
+    if peer_action == "switch":
+        factor *= 0.93
+    elif peer_action == "unsure":
+        factor *= 0.97
+
+    return max(0.60, min(1.0, factor))
+
+
+def evaluate_questionnaire(request):
+    # 一、讀取四題風險問卷（每題 0、1、2、3 分，滿分 12 分換算 100 分）
+    risk_answers = []
     for i in range(1, 5):
         answer = choice_from_form(
             request, f"risk_{i}", f"風險問卷第 {i} 題", ["0", "1", "2", "3"]
         )
         risk_answers.append(int(answer))
 
-    # 四題最高共 12 分，換算成 100 分
     risk_total = sum(risk_answers)
-    tolerance_score = risk_total / 12 * 100
+    tolerance_score = risk_total / 12.0 * 100.0
 
     # 二、投資目標與投資年限
     purpose = choice_from_form(
@@ -72,7 +110,7 @@ def evaluate_questionnaire(request):
     if years <= 0 or years > 100:
         abort(400, description="投資年限必須大於 0，且不超過 100 年")
 
-    # 三、行為與情緒：保留選項和文字，不用關鍵字加減分
+    # 三、行為與情緒
     loss_action = choice_from_form(
         request, "loss_action", "下跌時的反應",
         ["sell_all", "sell_some", "hold", "buy", "unsure"]
@@ -107,7 +145,6 @@ def evaluate_questionnaire(request):
         request, "has_holdings", "是否有現有投資持倉", ["yes", "no"]
     )
 
-    # 記下哪些追問有出現
     followups = []
 
     # 五、收入不固定時，追問較低收入月份
@@ -117,10 +154,9 @@ def evaluate_questionnaire(request):
         followups.append("已詢問較低收入月份的收入")
 
     # 六、有負債時，追問每月還款與負債情況
-    monthly_debt = 0
+    monthly_debt = 0.0
     debt_rate = None
     debt_note = ""
-
     if has_debt == "yes":
         monthly_debt = number_from_form(request, "monthly_debt", "每月還款金額")
         debt_rate = number_from_form(request, "debt_rate", "負債年利率")
@@ -129,12 +165,10 @@ def evaluate_questionnaire(request):
         debt_note = text_from_form(request, "debt_note", "負債種類與到期情況")
         followups.append("已詢問負債與還款情況")
 
-    # 七、有近期必要支出時，只填一次要從 cash 保留的金額
-    # 若支出已由 cash 之外的資金準備好，這裡不要重複計入
-    upcoming = 0
+    # 七、有近期必要支出時，保留需從現金支出的金額
+    upcoming = 0.0
     upcoming_note = ""
     upcoming_flexible = ""
-
     if has_upcoming == "yes":
         upcoming = number_from_form(request, "upcoming", "需從現金保留的近期支出")
         upcoming_note = text_from_form(request, "upcoming_note", "支出用途與時間")
@@ -143,7 +177,7 @@ def evaluate_questionnaire(request):
         )
         followups.append("已詢問近期支出的金額、時間與彈性")
 
-    # 八、不能接受損失時，確認是否要求本金保障
+    # 八、不能接受損失時，確認是否要求本金保障與差異說明
     guarantee = "no"
     if risk_answers[1] == 0:
         guarantee = choice_from_form(
@@ -151,7 +185,6 @@ def evaluate_questionnaire(request):
         )
         followups.append("已確認本金保障需求")
 
-    # 若選項可能有差異，請使用者自己補充，不判讀文字意思
     contradiction_note = ""
     if risk_answers[1] == 0:
         if risk_answers[2] > 0 or risk_answers[3] > 0 or loss_action in ["hold", "buy"]:
@@ -167,26 +200,19 @@ def evaluate_questionnaire(request):
     monthly_need = expenses + monthly_debt
     monthly_surplus = income - monthly_need
 
-    if income_stable == "yes":
-        reserve_months = 3
-    else:
-        reserve_months = 6
-
+    reserve_months = 3 if income_stable == "yes" else 6
     emergency_reserve = monthly_need * reserve_months
     required_cash = emergency_reserve + upcoming
-    available_cash = max(cash - required_cash, 0)
+    available_cash = max(cash - required_cash, 0.0)
     investment_amount = min(planned, available_cash)
 
-    # 十、期限與資金保留限制：都是課程專案自訂規則
-    horizon_limit = min(years / 5, 1) * 100
+    # 十、期限、現金保留與行為一致性折減後的綜合風險指標
+    horizon_limit = _horizon_score(years)
+    cash_limit = min(cash / required_cash, 1.0) * 100.0 if required_cash > 0 else 100.0
+    behavior_factor = _behavior_factor(loss_action, feeling, peer_action)
 
-    if required_cash > 0:
-        cash_limit = min(cash / required_cash, 1) * 100
-    else:
-        cash_limit = 100
-
-    # 取三個數字中最低的作為綜合風險決策指標
-    score = min(tolerance_score, horizon_limit, cash_limit)
+    base_score = min(tolerance_score, horizon_limit, cash_limit)
+    score = max(0.0, min(100.0, base_score * behavior_factor))
 
     if score < 40:
         investor_type = "保守型"
@@ -195,18 +221,20 @@ def evaluate_questionnaire(request):
     else:
         investor_type = "成長型"
 
-    # 後續交給投資組合程式使用，分數越低越重視降低風險
-    risk_aversion = 15 - 13 * score / 100
+    risk_aversion = 15.0 - 13.0 * score / 100.0
 
-    # 十一、整理報告需要顯示的提醒
+    # 十一、整理報告提醒
     warnings = []
-
     if monthly_need == 0:
         warnings.append("必要支出與還款均為零，請確認輸入")
     if monthly_surplus <= 0:
         warnings.append("每月沒有正結餘，請確認後續資金來源")
     if lower_income is not None and lower_income < monthly_need:
         warnings.append("較低收入月份可能不足以支付必要支出")
+    if has_debt == "yes" and debt_rate is not None and debt_rate >= 8:
+        warnings.append(f"負債年利率 {debt_rate:.1f}% 偏高，建議優先評估提前清償")
+    if has_upcoming == "yes" and upcoming_flexible == "no" and years < 5:
+        warnings.append("短期不可延後支出與投資期限重疊，需留意到期前波動")
     if cash < required_cash:
         warnings.append("現金不足以涵蓋需要保留的資金")
     if investment_amount < planned:
@@ -215,8 +243,10 @@ def evaluate_questionnaire(request):
         warnings.append("投資年限限制了綜合風險指標")
     if cash_limit < tolerance_score:
         warnings.append("資金保留不足限制了綜合風險指標")
+    if behavior_factor < 1.0:
+        warnings.append(f"行為與情緒作答觸發折減係數 {behavior_factor:.2f}")
 
-    # 這些原因會暫停「新增投入」配置
+    # 十二、暫停新增投入配置的硬性條件
     allocation_blockers = []
     if guarantee == "yes":
         allocation_blockers.append("你要求本金保障，ETF 無法提供此保證")
@@ -225,13 +255,13 @@ def evaluate_questionnaire(request):
     if monthly_need == 0:
         allocation_blockers.append("請先確認每月必要支出")
 
-    # 十二、把計算結果交給 app.py
     return {
-        "questionnaire_version": "1.0",
+        "questionnaire_version": "1.1",
         "risk_answers": risk_answers,
         "tolerance_score": tolerance_score,
         "horizon_limit": horizon_limit,
         "cash_limit": cash_limit,
+        "behavior_factor": behavior_factor,
         "score": score,
         "investor_type": investor_type,
         "risk_aversion": risk_aversion,
@@ -266,7 +296,7 @@ def evaluate_questionnaire(request):
         "reserve_months": reserve_months,
         "emergency_reserve": emergency_reserve,
         "required_cash": required_cash,
-        "cash_gap": max(required_cash - cash, 0),
+        "cash_gap": max(required_cash - cash, 0.0),
         "available_cash": available_cash,
         "investment_amount": investment_amount,
         "followups": followups,
