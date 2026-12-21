@@ -1,287 +1,275 @@
 from math import isfinite
-import re
 from flask import abort
 
 
-def number_from_form(request, name):
-    raw_value = request.form.get(name)
-    if raw_value is None or not str(raw_value).strip():
-        abort(400, description="請填寫所有財務條件")
+# 讀取數字，例如收入、支出和投資金額
+def number_from_form(request, name, label):
+    raw_value = request.form.get(name, "").strip()
+
+    if not raw_value:
+        abort(400, description=f"請填寫{label}")
+
     try:
         value = float(raw_value)
     except ValueError:
-        abort(400, description="財務金額必須是數字")
+        abort(400, description=f"{label}必須是數字")
 
-    if not isfinite(value) or value < 0 or value > 1_000_000_000_000:
-        abort(400, description=f"{name} 必須是 0 到 1 兆之間的數字")
+    if not isfinite(value) or value < 0 or value > 1000000000000:
+        abort(400, description=f"{label}必須是合理的非負數")
+
     return value
 
 
-def contains_unnegated_keyword(text, keyword):
-    negations = (
-        "不會", "不会", "不想", "不再", "不應", "不应", "避免", "不打算",
-        "拒絕", "拒绝", "沒有", "没有", "不",
-    )
-    clauses = re.split(r"[，。！？；、,.!?;\n]|但是|然而|可是|不過|但", text)
-    for clause in clauses:
-        start = 0
-        while True:
-            position = clause.find(keyword, start)
-            if position == -1:
-                break
-            prefix = clause[max(0, position - 8):position]
-            if not any(negation in prefix for negation in negations):
-                return True
-            start = position + len(keyword)
-    return False
+# 檢查使用者是否有選擇有效選項
+def choice_from_form(request, name, label, choices):
+    value = request.form.get(name, "").strip()
+
+    if value not in choices:
+        abort(400, description=f"請選擇{label}")
+
+    return value
 
 
-def behavior_answer_score(answer, balanced_keywords, impulsive_keywords):
-    text = (answer or "").strip().lower()
-    balanced_matches = [
-        word for word in balanced_keywords if contains_unnegated_keyword(text, word)
-    ]
-    impulsive_matches = [
-        word for word in impulsive_keywords if contains_unnegated_keyword(text, word)
-    ]
-    balanced_hits = min(2, len(balanced_matches))
-    impulsive_hits = min(2, len(impulsive_matches))
-    score = 2.5 + 0.75 * balanced_hits - 0.75 * impulsive_hits
-    return round(max(1, min(4, score)), 1), balanced_matches, impulsive_matches
+# 讀取使用者自己輸入的文字
+def text_from_form(request, name, label):
+    value = request.form.get(name, "").strip()
 
+    if not value:
+        abort(400, description=f"請填寫{label}")
 
-def behavior_explanation(score):
-    if score >= 70:
-        return "你傾向以長期計畫和紀律面對波動，較不容易因短期消息頻繁改變策略。"
-    if score >= 40:
-        return "你大致能保持觀察，但遇到較大波動時，仍需要明確的投入與停利停損規則。"
-    return "你對波動較敏感，建議先建立緊急預備金與分散配置，再逐步提高風險資產比例。"
+    if len(value) > 1000:
+        abort(400, description=f"{label}最多 1000 字")
+
+    return value
 
 
 def evaluate_questionnaire(request):
-    allowed_answers = {
-        "tr_1": {1, 2, 3, 4, 5},
-        "tr_2": {1, 2, 3, 4},
-        "tr_3": {1, 2, 3, 4},
-        "tr_4": {1, 2, 3, 4},
-        "tr_5": {1, 2, 3, 4},
-    }
-    tr_values = []
-    for field, allowed_values in allowed_answers.items():
-        try:
-            value = int(request.form.get(field, ""))
-        except ValueError:
-            abort(400, description="請完成所有風險評估選項")
-        if value not in allowed_values:
-            abort(400, description="風險評估選項格式不正確")
-        tr_values.append(value)
+    # 一、讀取四題風險問卷
+    # 每題的選項分數為 0、1、2、3 分
+    risk_answers = []
 
-    tr_score = sum(tr_values)
-    traditional_score = round((tr_score - 5) / (21 - 5) * 100)
-
-    behavior_answers = [
-        (request.form.get("be_1") or "").strip(),
-        (request.form.get("be_2") or "").strip(),
-        (request.form.get("be_3") or "").strip(),
-    ]
-    if any(not answer for answer in behavior_answers):
-        abort(400, description="請完成所有行為評估回答")
-    if any(len(answer) > 1000 for answer in behavior_answers):
-        abort(400, description="每段行為評估回答最多 1000 字")
-
-    behavior_questions = [
-        {
-            "label": "市場下跌時的反應",
-            "balanced": ["逢低加碼", "長期持有", "繼續持有", "定期定額", "觀望", "不恐慌", "冷靜", "按計畫", "依計畫", "分批"],
-            "impulsive": ["恐慌賣", "全部賣出", "清倉", "割肉", "立刻賣出"],
-        },
-        {
-            "label": "面對市場波動的感受",
-            "balanced": ["冷靜", "理性", "觀察", "平常心", "有信心", "長期", "按計畫"],
-            "impulsive": ["焦慮", "不安", "恐慌", "害怕", "失眠", "緊張", "後悔"],
-        },
-        {
-            "label": "面對他人高報酬時的選擇",
-            "balanced": ["不追高", "不會追高", "不跟風", "不會跟風", "不會改變策略", "維持原有策略", "堅持原有", "原有計畫", "分散", "不比較", "紀律", "定期定額"],
-            "impulsive": ["追高", "改變原有策略", "全部投入", "借錢", "跟風", "羨慕", "馬上買"],
-        },
-    ]
-
-    behavior_details = []
-    raw_behavior_scores = []
-    for answer, question in zip(behavior_answers, behavior_questions):
-        raw_score, balanced_matches, impulsive_matches = behavior_answer_score(
-            answer, question["balanced"], question["impulsive"]
+    for i in range(1, 5):
+        answer = choice_from_form(
+            request, f"risk_{i}", f"風險問卷第 {i} 題", ["0", "1", "2", "3"]
         )
-        raw_behavior_scores.append(raw_score)
-        if not balanced_matches and not impulsive_matches:
-            answer_explanation = "沒有辨識到相關關鍵字，這題先給中性分數。"
-        elif raw_score >= 3.25:
-            answer_explanation = "回答呈現較穩定、重視計畫的反應。"
-        elif raw_score <= 1.75:
-            answer_explanation = "回答顯示面對波動時，可能較容易受到情緒或短期消息影響。"
-        else:
-            answer_explanation = "回答中有穩定與情緒反應並存的訊號，建議搭配明確的投資規則。"
-        behavior_details.append({
-            "label": question["label"],
-            "score": raw_score,
-            "balanced_matches": balanced_matches,
-            "impulsive_matches": impulsive_matches,
-            "explanation": answer_explanation,
-        })
+        risk_answers.append(int(answer))
 
-    behavior_score = round(((sum(raw_behavior_scores) / len(raw_behavior_scores)) - 1) / 3 * 100)
-    behavior_summary = behavior_explanation(behavior_score)
+    # 四題最高共 12 分，換算成 100 分
+    risk_total = sum(risk_answers)
+    tolerance_score = risk_total / 12 * 100
 
-    income = number_from_form(request, "ca_1")
-    expenses = number_from_form(request, "ca_2")
-    emergency = number_from_form(request, "ca_3")
-    investment = number_from_form(request, "ca_4")
-    future_expenses = number_from_form(request, "ca_5")
-    debt = number_from_form(request, "ca_6")
-    total_debt = number_from_form(request, "ca_7")
+    # 二、投資目標與投資年限
+    purpose = choice_from_form(
+        request, "purpose", "投資目標",
+        ["retirement", "house", "education", "growth", "other"]
+    )
 
-    monthly_surplus = income - expenses - debt
-    annual_surplus = max(monthly_surplus, 0) * 12
-    monthly_need = expenses + debt
+    purpose_note = ""
+    if purpose == "other":
+        purpose_note = text_from_form(request, "purpose_note", "其他投資目標")
 
-    income_score = 0
-    if income > 0:
-        surplus_rate = monthly_surplus / income
-        if surplus_rate >= 0.3:
-            income_score = 20
-        elif surplus_rate >= 0.15:
-            income_score = 15
-        elif surplus_rate > 0:
-            income_score = 10
+    years = number_from_form(request, "years", "投資年限")
+    if years <= 0 or years > 100:
+        abort(400, description="投資年限必須大於 0，且不超過 100 年")
 
-    emergency_months = emergency / monthly_need if monthly_need > 0 else 0
-    if emergency_months >= 6:
-        emergency_score = 20
-    elif emergency_months >= 3:
-        emergency_score = 15
-    elif emergency_months >= 1:
-        emergency_score = 10
+    # 三、行為與情緒：保留選項和文字，不用關鍵字加減分
+    loss_action = choice_from_form(
+        request, "loss_action", "下跌時的反應",
+        ["sell_all", "sell_some", "hold", "buy", "unsure"]
+    )
+    feeling = choice_from_form(
+        request, "feeling", "面對市場波動的感受",
+        ["calm", "worried", "anxious", "affected"]
+    )
+    peer_action = choice_from_form(
+        request, "peer_action", "面對他人報酬的選擇",
+        ["stay", "research", "switch", "unsure"]
+    )
+
+    loss_text = text_from_form(request, "loss_text", "下跌反應的原因")
+    feeling_text = text_from_form(request, "feeling_text", "市場感受的說明")
+    peer_text = text_from_form(request, "peer_text", "面對他人報酬的說明")
+
+    # 四、基本財務資料
+    income = number_from_form(request, "income", "每月稅後收入")
+    expenses = number_from_form(request, "expenses", "每月必要生活支出")
+    cash = number_from_form(request, "cash", "可立即動用的現金總額")
+    planned = number_from_form(request, "planned_investment", "預計新增投入金額")
+
+    income_stable = choice_from_form(
+        request, "income_stable", "收入是否穩定", ["yes", "no"]
+    )
+    has_debt = choice_from_form(request, "has_debt", "是否有負債", ["yes", "no"])
+    has_upcoming = choice_from_form(
+        request, "has_upcoming", "是否有近期必要支出", ["yes", "no"]
+    )
+    has_holdings = choice_from_form(
+        request, "has_holdings", "是否有現有投資持倉", ["yes", "no"]
+    )
+
+    # 記下哪些追問有出現
+    followups = []
+
+    # 五、收入不固定時，追問較低收入月份
+    lower_income = None
+    if income_stable == "no":
+        lower_income = number_from_form(request, "lower_income", "較低收入月份的收入")
+        followups.append("已詢問較低收入月份的收入")
+
+    # 六、有負債時，追問每月還款與負債情況
+    monthly_debt = 0
+    debt_rate = None
+    debt_note = ""
+
+    if has_debt == "yes":
+        monthly_debt = number_from_form(request, "monthly_debt", "每月還款金額")
+        debt_rate = number_from_form(request, "debt_rate", "負債年利率")
+        if debt_rate > 100:
+            abort(400, description="負債年利率不能超過 100%")
+        debt_note = text_from_form(request, "debt_note", "負債種類與到期情況")
+        followups.append("已詢問負債與還款情況")
+
+    # 七、有近期必要支出時，只填一次要從 cash 保留的金額
+    # 若支出已由 cash 之外的資金準備好，這裡不要重複計入
+    upcoming = 0
+    upcoming_note = ""
+    upcoming_flexible = ""
+
+    if has_upcoming == "yes":
+        upcoming = number_from_form(request, "upcoming", "需從現金保留的近期支出")
+        upcoming_note = text_from_form(request, "upcoming_note", "支出用途與時間")
+        upcoming_flexible = choice_from_form(
+            request, "upcoming_flexible", "支出日期能否延後", ["yes", "no"]
+        )
+        followups.append("已詢問近期支出的金額、時間與彈性")
+
+    # 八、不能接受損失時，確認是否要求本金保障
+    guarantee = "no"
+    if risk_answers[1] == 0:
+        guarantee = choice_from_form(
+            request, "guarantee", "是否要求本金保障", ["yes", "no"]
+        )
+        followups.append("已確認本金保障需求")
+
+    # 若選項可能有差異，請使用者自己補充，不判讀文字意思
+    contradiction_note = ""
+    if risk_answers[1] == 0:
+        if risk_answers[2] > 0 or risk_answers[3] > 0 or loss_action in ["hold", "buy"]:
+            contradiction_note = text_from_form(
+                request, "contradiction_note", "風險選項差異的說明"
+            )
+            followups.append("已請使用者說明風險選項的差異")
+
+    if has_holdings == "yes":
+        followups.append("使用者有現有持倉，需在後續頁面填寫明細")
+
+    # 九、計算預備金、需保留資金與可新增投入金額
+    monthly_need = expenses + monthly_debt
+    monthly_surplus = income - monthly_need
+
+    if income_stable == "yes":
+        reserve_months = 3
     else:
-        emergency_score = 0
+        reserve_months = 6
 
-    investment_score = 0
-    if income > 0 and annual_surplus > 0:
-        inv_ratio = investment / annual_surplus
-        if inv_ratio == 0:
-            investment_score = 0
-        elif 0 < inv_ratio <= 1.0:
-            investment_score = 20
-        elif inv_ratio <= 1.5:
-            investment_score = 12
-        else:
-            investment_score = 5
+    emergency_reserve = monthly_need * reserve_months
+    required_cash = emergency_reserve + upcoming
+    available_cash = max(cash - required_cash, 0)
+    investment_amount = min(planned, available_cash)
 
-    future_score = 0
-    if future_expenses <= 0 or future_expenses <= emergency + annual_surplus:
-        future_score = 20
-    elif future_expenses <= (emergency + annual_surplus) * 2:
-        future_score = 10
+    # 十、期限與資金保留限制：都是課程專案自訂規則
+    horizon_limit = min(years / 5, 1) * 100
 
-    debt_score = 0
-    if income > 0:
-        debt_ratio = total_debt / (income * 12)
-        if debt_ratio == 0:
-            debt_score = 20
-        elif debt_ratio <= 0.5:
-            debt_score = 15
-        elif debt_ratio <= 1.0:
-            debt_score = 10
-
-    financial_score = income_score + emergency_score + investment_score + future_score + debt_score
-
-    if traditional_score < 40:
-        traditional_summary = "你的答案較重視本金穩定，面對市場波動時應優先保留安全緩衝。"
-    elif traditional_score < 70:
-        traditional_summary = "你能接受部分市場波動，適合在穩定與長期成長之間取得平衡。"
+    if required_cash > 0:
+        cash_limit = min(cash / required_cash, 1) * 100
     else:
-        traditional_summary = "你對市場波動的接受度較高，但仍應透過分散配置控制集中風險。"
+        cash_limit = 100
 
-    if financial_score < 40:
-        financial_summary = "目前現金流、預備金或負債條件仍需要加強，建議先把財務底盤穩定下來。"
-    elif financial_score < 80:
-        financial_summary = "財務基礎已有一定程度，但投入速度仍應配合現金流與近期資金需求。"
-    else:
-        financial_summary = "目前財務條件相對完整，具備持續投資與承受短期波動的基礎。"
+    # 取三個數字中最低的作為綜合風險決策指標
+    score = min(tolerance_score, horizon_limit, cash_limit)
 
-    capacity_score = financial_score
-    tolerance_score = round(traditional_score * 0.7 + behavior_score * 0.3)
-    score = round(capacity_score * 0.5 + tolerance_score * 0.5)
-
-    risk_class = min(5, max(1, score // 20 + 1))
-    short_term = tr_values[2] == 1
-    principal_goal = tr_values[3] == 1
-    no_loss = tr_values[4] == 1
-    allocation_blockers = []
-    if short_term:
-        allocation_blockers.append("預計一年內需要使用資金")
-    if principal_goal:
-        allocation_blockers.append("目標是本金保值")
-    if no_loss:
-        allocation_blockers.append("無法接受本金損失")
-    horizon_limited = not allocation_blockers and (tr_values[2] == 2 or tr_values[3] == 2)
-    if horizon_limited:
-        risk_class = min(risk_class, 2)
-
-    financial_warnings = []
-    if monthly_surplus <= 0:
-        financial_warnings.append("每月收支沒有結餘")
-    if monthly_need <= 0:
-        financial_warnings.append("每月必要支出為零，無法評估預備金是否足夠")
-    elif emergency_months < 3:
-        financial_warnings.append("緊急預備金不足三個月")
-    if financial_score < 40:
-        financial_warnings.append("財務條件評分低於 40 分")
-
-    if financial_warnings:
-        risk_class = min(risk_class, 2)
-
-    if risk_class <= 2:
+    if score < 40:
         investor_type = "保守型"
-    elif risk_class == 3:
+    elif score < 70:
         investor_type = "穩健型"
     else:
         investor_type = "成長型"
 
-    if tolerance_score < capacity_score:
-        type_reason = "你的風險意願分數低於財務條件分數。"
-    elif capacity_score < tolerance_score:
-        type_reason = "你的風險意願分數高於財務條件分數。"
-    else:
-        type_reason = "你的風險意願與財務承受能力大致相符。"
+    # 後續交給投資組合程式使用，分數越低越重視降低風險
+    risk_aversion = 15 - 13 * score / 100
 
-    if horizon_limited:
-        type_reason += " 依你的投資期限或目標，配置先限制為保守型。"
-    if financial_warnings:
-        type_reason += " 因為" + "、".join(financial_warnings) + "，目前先以保守型作為配置參考。"
+    # 十一、整理報告需要顯示的提醒
+    warnings = []
 
-    dimension_details = [
-        {"label": "傳統風險", "score": traditional_score, "color": "#C48678", "explanation": traditional_summary},
-        {"label": "行為與情緒", "score": behavior_score, "color": "#9BAE91", "explanation": behavior_summary},
-        {"label": "財務條件", "score": financial_score, "color": "#8C7851", "explanation": financial_summary},
-    ]
+    if monthly_need == 0:
+        warnings.append("必要支出與還款均為零，請確認輸入")
+    if monthly_surplus <= 0:
+        warnings.append("每月沒有正結餘，請確認後續資金來源")
+    if lower_income is not None and lower_income < monthly_need:
+        warnings.append("較低收入月份可能不足以支付必要支出")
+    if cash < required_cash:
+        warnings.append("現金不足以涵蓋需要保留的資金")
+    if investment_amount < planned:
+        warnings.append("保留必要資金後，可新增投入低於預計金額")
+    if horizon_limit < tolerance_score:
+        warnings.append("投資年限限制了綜合風險指標")
+    if cash_limit < tolerance_score:
+        warnings.append("資金保留不足限制了綜合風險指標")
 
+    # 這些原因會暫停「新增投入」配置
+    allocation_blockers = []
+    if guarantee == "yes":
+        allocation_blockers.append("你要求本金保障，ETF 無法提供此保證")
+    if investment_amount <= 0:
+        allocation_blockers.append("目前沒有可新增投入的現金")
+    if monthly_need == 0:
+        allocation_blockers.append("請先確認每月必要支出")
+
+    # 十二、把計算結果交給 app.py
     return {
-        "score": score,
-        "investment_amount": investment,
-        "financial_warnings": financial_warnings,
-        "allocation_blockers": allocation_blockers,
-        "horizon_limited": horizon_limited,
-        "monthly_surplus": monthly_surplus,
-        "monthly_need": monthly_need,
-        "emergency_months": emergency_months,
-        "emergency_gap": max(monthly_need * 3 - emergency, 0),
-        "investor_type": investor_type,
-        "type_reason": type_reason,
-        "dimensions": [traditional_score, behavior_score, financial_score],
-        "dimension_details": dimension_details,
-        "behavior_details": behavior_details,
-        "risk_class": risk_class,
-        "capacity_score": capacity_score,
+        "questionnaire_version": "1.0",
+        "risk_answers": risk_answers,
         "tolerance_score": tolerance_score,
+        "horizon_limit": horizon_limit,
+        "cash_limit": cash_limit,
+        "score": score,
+        "investor_type": investor_type,
+        "risk_aversion": risk_aversion,
+        "purpose": purpose,
+        "purpose_note": purpose_note,
+        "years": years,
+        "loss_action": loss_action,
+        "loss_text": loss_text,
+        "feeling": feeling,
+        "feeling_text": feeling_text,
+        "peer_action": peer_action,
+        "peer_text": peer_text,
+        "income": income,
+        "income_stable": income_stable,
+        "lower_income": lower_income,
+        "expenses": expenses,
+        "has_debt": has_debt,
+        "monthly_debt": monthly_debt,
+        "debt_rate": debt_rate,
+        "debt_note": debt_note,
+        "cash": cash,
+        "planned_investment": planned,
+        "has_upcoming": has_upcoming,
+        "upcoming": upcoming,
+        "upcoming_note": upcoming_note,
+        "upcoming_flexible": upcoming_flexible,
+        "has_holdings": has_holdings,
+        "guarantee": guarantee,
+        "contradiction_note": contradiction_note,
+        "monthly_need": monthly_need,
+        "monthly_surplus": monthly_surplus,
+        "reserve_months": reserve_months,
+        "emergency_reserve": emergency_reserve,
+        "required_cash": required_cash,
+        "cash_gap": max(required_cash - cash, 0),
+        "available_cash": available_cash,
+        "investment_amount": investment_amount,
+        "followups": followups,
+        "warnings": warnings,
+        "allocation_blockers": allocation_blockers,
     }

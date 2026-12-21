@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>投資分析報告｜ROBO-ADVISOR</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #FAF8F5; color: #786F70; font-family: system-ui, "Microsoft JhengHei", sans-serif; line-height: 1.75; }
+        header { border-bottom: 1px solid #E5DDDA; }
+        .header { max-width: 1100px; margin: auto; padding: 20px 24px; color: #263B50; font-size: 12px; font-weight: bold; letter-spacing: .18em; }
+        main { max-width: 960px; margin: auto; padding: 0 24px 80px; }
+        .hero { padding: 56px 0; border-bottom: 1px solid #E5DDDA; }
+        .eyebrow { color: #6F3040; font-size: 12px; font-weight: bold; letter-spacing: .2em; }
+        h1 { margin: 12px 0; font-size: clamp(36px, 6vw, 60px); line-height: 1.2; color: #3F3437; }
+        h2 { margin: 0 0 12px; color: #3F3437; font-size: 27px; line-height: 1.4; }
+        h3 { color: #3F3437; margin-top: 0; }
+        section { padding: 48px 0; border-bottom: 1px solid #E5DDDA; }
+        .muted { color: #849294; font-size: 14px; }
+        .notice { padding: 16px 20px; background: #F5E9E5; border-left: 3px solid #C48678; border-radius: 0 12px 12px 0; }
+        .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+        .card { padding: 20px; background: white; border: 1px solid #E5DDDA; border-radius: 16px; }
+        .card p { margin: 0; }.card strong { display: block; margin-top: 4px; color: #6F3040; font-size: 26px; }
+        .table-wrap { overflow-x: auto; margin-top: 20px; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: right; }
+        th, td { padding: 10px; border-bottom: 1px solid #E5DDDA; white-space: nowrap; }
+        th:first-child, td:first-child { text-align: left; } th { color: #3F3437; }
+        .chart { position: relative; height: 340px; margin-top: 20px; padding: 14px; background: white; border: 1px solid #E5DDDA; border-radius: 16px; }
+        .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0; }
+        button, .button { padding: 12px 20px; color: white; font: inherit; background: #6F3040; border: 0; border-radius: 999px; cursor: pointer; text-decoration: none; }
+        .button { background: #3F3437; }.small { font-size: 12px; overflow-wrap: anywhere; }
+        @media(max-width: 600px) { .grid { grid-template-columns: 1fr; } .chart { height: 300px; } }
+        @media print { body { background: white; } .no-print { display: none; } section { break-inside: avoid; } .chart { height: 260px; } }
+    </style>
+</head>
+<body>
+    <header><div class="header">ROBO-ADVISOR</div></header>
+    <main>
+        <div class="hero">
+            <p class="eyebrow">INVESTMENT ANALYSIS</p>
+            <h1>投資分析報告</h1>
+            <p>依照你的回答，整理風險意願、資金需求與示例配置。</p>
+            <p class="notice">本報告為課程模型的歷史模擬與配置參考，不保證報酬或損失上限。實際投資前請確認期限、交易成本與可承受損失。</p>
+        </div>
+
+        <section>
+            <h2>你的個人評估</h2>
+            <div class="grid">
+                <div class="card"><p>風險意願</p><strong>{{ '%.1f'|format(r.profile.tolerance_score) }} / 100</strong></div>
+                <div class="card"><p>綜合風險決策指標</p><strong>{{ '%.1f'|format(r.profile.score) }} / 100</strong></div>
+                <div class="card"><p>風險類型</p><strong>{{ r.profile.investor_type }}</strong></div>
+            </div>
+            <p class="muted">四題各 0～3 分；風險意願＝總分 ÷ 12 × 100。綜合指標取風險意願、期限指標（{{ '%.1f'|format(r.profile.horizon_limit) }}）和資金保留指標（{{ '%.1f'|format(r.profile.cash_limit) }}）中的最低值。這些是課程專案自訂規則。</p>
+            <p>投資年限：{{ r.profile.years }} 年；每月結餘：{{ '{:,.0f}'.format(r.profile.monthly_surplus) }} 元。</p>
+            {% for warning in r.profile.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
+            {% for blocker in r.profile.allocation_blockers %}<p class="notice">{{ blocker }}</p>{% endfor %}
+            <h3>行為與情緒</h3>
+            <p>下跌時的想法：{{ r.profile.loss_text }}</p>
+            <p>市場波動時的感受：{{ r.profile.feeling_text }}</p>
+            <p>面對他人報酬的想法：{{ r.profile.peer_text }}</p>
+            {% if r.profile.contradiction_note %}<p>補充說明：{{ r.profile.contradiction_note }}</p>{% endif %}
+            <p class="muted">文字用於呈現你的說明，不以關鍵字直接加減分。</p>
+        </section>
+
+        <section>
+            <h2>資金安排</h2>
+            <div class="grid">
+                <div class="card"><p>預備金目標（{{ r.profile.reserve_months }} 個月）</p><strong>{{ '{:,.0f}'.format(r.profile.emergency_reserve) }} 元</strong></div>
+                <div class="card"><p>近期需求保留</p><strong>{{ '{:,.0f}'.format(r.profile.upcoming) }} 元</strong></div>
+                <div class="card"><p>可新增投入</p><strong>{{ '{:,.0f}'.format(r.profile.investment_amount) }} 元</strong></div>
+            </div>
+            <p class="muted">先從現金總額保留預備金與近期需求，再比較你希望投入的金額；現有 ETF 持倉另計。</p>
+        </section>
+
+        {% if not r.profile.allocation_blockers %}
+        <section>
+            <h2>BL 與 MVO 配置比較</h2>
+            <p>同一份個人條件和單一 ETF 上限 {{ '%.0f'|format(r.max_weight*100) }}%，分別計算兩種模型。配置包含投資帳戶內現金。</p>
+            <div class="chart"><canvas id="allocationChart" aria-label="BL 與 MVO 資產配置比較"></canvas></div>
+            <p class="muted">歷史平均報酬評估：BL {{ '%.1f'|format(r.portfolios.BL.historical_return*100) }}%、MVO {{ '%.1f'|format(r.portfolios.MVO.historical_return*100) }}%；歷史年化波動分別為 {{ '%.1f'|format(r.portfolios.BL.volatility*100) }}% 和 {{ '%.1f'|format(r.portfolios.MVO.volatility*100) }}%。</p>
+            <div class="table-wrap"><table><thead><tr><th>資產</th><th>BL</th><th>MVO</th></tr></thead><tbody>
+            {% for ticker in r.tickers %}<tr><td>{{ r.assets[ticker] }}（{{ ticker }}）</td><td>{{ '%.1f'|format(r.portfolios.BL.weights[ticker]*100) }}%</td><td>{{ '%.1f'|format(r.portfolios.MVO.weights[ticker]*100) }}%</td></tr>{% endfor %}
+            <tr><td>投資帳戶內現金</td><td>{{ '%.1f'|format(r.portfolios.BL.weights.CASH*100) }}%</td><td>{{ '%.1f'|format(r.portfolios.MVO.weights.CASH*100) }}%</td></tr>
+            </tbody></table></div>
+            <p class="muted">MVO 採歷史平均報酬；BL 結合等權重基準代理、歷史規則產生的觀點和固定 50% 信心。風險意願與觀點信心是不同的設定。</p>
+        </section>
+
+        <section>
+            <h2>風險與報酬</h2>
+            <p>效率前緣和兩個配置點都以同一份歷史平均報酬與波動估計，包含零報酬現金的假設。</p>
+            <div class="chart"><canvas id="frontierChart" aria-label="效率前緣與個人配置"></canvas></div>
+            <p class="muted">另計全部投入 ETF 的最低變異數組合：歷史估計年化報酬 {{ '%.1f'|format(r.mvp['return']*100) }}%，年化波動 {{ '%.1f'|format(r.mvp.volatility*100) }}%。</p>
+            <div class="table-wrap"><table><thead><tr><th>最低變異數組合</th><th>ETF 配置比例</th></tr></thead><tbody>
+            {% for ticker in r.tickers %}<tr><td>{{ r.assets[ticker] }}（{{ ticker }}）</td><td>{{ '%.1f'|format(r.mvp.weights[ticker]*100) }}%</td></tr>{% endfor %}
+            </tbody></table></div>
+        </section>
+
+        <section>
+            <h2>歷史回測</h2>
+            <p>{{ r.backtest.start }} 至 {{ r.backtest.end }}，每種策略從 {{ '{:,.0f}'.format(r.backtest.initial) }} 元開始。每季以前 {{ r.backtest.lookback }} 個交易日報酬估計，下一交易日以調整後價格模擬交易。</p>
+            <div class="chart"><canvas id="wealthChart" aria-label="歷史回測資產走勢"></canvas></div>
+            <div class="table-wrap"><table><thead><tr><th>策略</th><th>累積報酬</th><th>年化報酬</th><th>年化波動</th><th>最大回撤</th><th>交易筆數</th><th>累積交易金額</th><th>交易成本</th></tr></thead><tbody>
+            {% for name, item in r.backtest.strategies.items() %}<tr><td>{{ name }}</td><td>{{ '%.1f'|format(item.total_return*100) }}%</td><td>{{ '%.1f'|format(item.annual_return*100) }}%</td><td>{{ '%.1f'|format(item.volatility*100) }}%</td><td>{{ '%.1f'|format(item.max_drawdown*100) }}%</td><td>{{ item.trade_count }}</td><td>{{ '{:,.0f}'.format(item.trading_amount) }} 元</td><td>{{ '{:,.0f}'.format(item.cost) }} 元</td></tr>{% endfor %}
+            </tbody></table></div>
+            <p class="muted">每次買賣成本 {{ '%.1f'|format(r.backtest.fee_rate*100) }}%，採可分割單位與現金零報酬。調整後價格是總報酬模擬價格，不是實際成交價；問卷條件在整段回測中固定。</p>
+            <h3>回撤：距離過去最高資產的跌幅</h3>
+            <div class="chart"><canvas id="drawdownChart" aria-label="歷史回撤走勢"></canvas></div>
+        </section>
+
+        <section>
+            <h2>目前持倉的目標差額</h2>
+            <p>以 BL 配置、現有 ETF 市值與可新增投入金額 {{ '{:,.0f}'.format(r.profile.investment_amount) }} 元計算。正數表示增加，負數表示減少。</p>
+            <div class="table-wrap"><table><thead><tr><th>資產</th><th>目前市值</th><th>目標市值</th><th>目標差額</th></tr></thead><tbody>
+            {% for row in r.rebalance %}<tr><td>{{ row.name }}（{{ row.ticker }}）</td><td>{{ '{:,.0f}'.format(row.current) }}</td><td>{{ '{:,.0f}'.format(row.target) }}</td><td>{{ '{:+,.0f}'.format(row.difference) }}</td></tr>{% endfor %}
+            </tbody></table></div>
+            <p>目標投資帳戶內現金：{{ '{:,.0f}'.format(r.current_total * r.portfolios.BL.weights.CASH) }} 元。</p>
+            <p class="muted">這是未扣費用及整股限制的市值差額，實際下單前需另行確認。</p>
+        </section>
+        {% endif %}
+
+        <section>
+            <h2>資料與計算依據</h2>
+            <p>行情：{{ r.data.start }} 至 {{ r.data.end }}，{{ r.data.count }} 個共同交易日。估計窗口：252 個交易日報酬。</p>
+            {% if not r.data.five_years %}<p class="notice">目前這份共同行情未滿五年，尚未符合課堂「至少五年資料」的要求，需更新或更換資產後重新產生報告。</p>{% endif %}
+            <p>分數版本：{{ r.profile.questionnaire_version }}；個人風險參數：{{ '%.2f'|format(r.profile.risk_aversion) }}；單一 ETF 上限：{{ '%.0f'|format(r.max_weight*100) }}%。</p>
+            <p>BL 假設：市場基準為等權重代理；市場風險參數 2.5、τ＝0.05；每個資產觀點為過去一年年化報酬 × 0.5，限制在 −30%～30%，信心均為 50%。</p>
+            <div class="table-wrap"><table><thead><tr><th>資產</th><th>歷史估計</th><th>BL 先驗</th><th>觀點</th><th>BL 後驗</th></tr></thead><tbody>
+            {% for ticker in r.tickers %}{% set i = loop.index0 %}<tr><td>{{ r.assets[ticker] }}</td><td>{{ '%.1f'|format(r.stats.historical[i]*100) }}%</td><td>{{ '%.1f'|format(r.stats.prior[i]*100) }}%</td><td>{{ '%.1f'|format(r.stats.views[i]*100) }}%</td><td>{{ '%.1f'|format(r.stats.posterior[i]*100) }}%</td></tr>{% endfor %}
+            </tbody></table></div>
+            <h3>資產相關性</h3>
+            <p class="muted">數值越接近 1，歷史變動方向越相似；相關性會隨時間改變。</p>
+            <div class="table-wrap"><table><thead><tr><th>ETF</th>{% for ticker in r.tickers %}<th>{{ ticker }}</th>{% endfor %}</tr></thead><tbody>
+            {% for ticker in r.tickers %}{% set i = loop.index0 %}<tr><td>{{ ticker }}</td>{% for other in r.tickers %}<td>{{ '%.2f'|format(r.stats.correlation[i][loop.index0]) }}</td>{% endfor %}</tr>{% endfor %}
+            </tbody></table></div>
+            <p class="small">固定行情 SHA-256：{{ r.data.sha256 }}</p>
+            <p class="muted">若重新下載行情或更改資料，回測結果可能不同。請保存原始行情、程式版本與問卷答案，並確認使用相同套件。</p>
+        </section>
+
+        <div class="buttons no-print">
+            <button type="button" onclick="window.print()">列印或儲存 PDF</button>
+            {% if not r.profile.allocation_blockers %}
+            <form action="/trades" method="post">
+                {% for name, value in form_values %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+                <input type="hidden" name="data_sha256" value="{{ r.data.sha256 }}">
+                <input type="hidden" name="project_version" value="1.0.0">
+                <button type="submit">下載回測交易紀錄</button>
+            </form>
+            {% endif %}
+            <button type="button" id="saveInputs">下載本次設定</button>
+            <a class="button" href="/">重新填寫</a>
+        </div>
+        <p class="muted no-print">本次設定包含你輸入的財務資料與文字回答，請自行妥善保存。</p>
+        {% if not r.profile.allocation_blockers %}<p id="chart-fallback" class="notice" hidden>圖表元件無法載入；你仍可閱讀上方的配置與績效表格。</p>{% endif %}
+    </main>
+
+    <script>
+        const answers = {{ form_values | tojson }};
+        document.getElementById("saveInputs").addEventListener("click", function () {
+            const saved = {project_version: "1.0.0", questionnaire_version: {{ r.profile.questionnaire_version | tojson }},
+                data_sha256: {{ r.data.sha256 | tojson }}, answers: answers};
+            const url = URL.createObjectURL(new Blob([JSON.stringify(saved, null, 2)], {type: "application/json"}));
+            const link = document.createElement("a");
+            link.href = url; link.download = "assessment-settings.json"; link.click();
+            URL.revokeObjectURL(url);
+        });
+    </script>
+    {% if not r.profile.allocation_blockers %}
+    <script>
+        const tickers = {{ r.tickers | tojson }};
+        const assets = {{ r.assets | tojson }};
+        const portfolios = {{ r.portfolios | tojson }};
+        const frontier = {{ r.frontier | tojson }};
+        const backtest = {{ r.backtest.strategies | tojson }};
+        const colors = ["#6F3040", "#758B78", "#8C7851"];
+        if (typeof Chart !== "undefined") {
+            const labels = tickers.map(t => assets[t]) .concat(["現金"]);
+            const keys = tickers.concat(["CASH"]);
+            new Chart(document.getElementById("allocationChart"), {
+                type: "bar", data: {labels: labels, datasets: ["BL", "MVO"].map((name, i) => ({label: name,
+                    data: keys.map(key => portfolios[name].weights[key] * 100), backgroundColor: colors[i]}))},
+                options: {responsive: true, maintainAspectRatio: false, indexAxis: "y", scales: {x: {title: {display: true, text: "配置比例（%）"}}}}
+            });
+            const datasets = [{label: "效率前緣", data: frontier.map(p => ({x: p.x*100, y: p.y*100})),
+                showLine: true, borderColor: "#9BAE91", pointRadius: 0}];
+            ["BL", "MVO"].forEach((name, i) => datasets.push({label: name,
+                data: [{x: portfolios[name].volatility*100, y: portfolios[name].historical_return*100}],
+                backgroundColor: colors[i], pointRadius: 6}));
+            new Chart(document.getElementById("frontierChart"), {type: "scatter", data: {datasets},
+                options: {responsive: true, maintainAspectRatio: false, scales: {
+                    x: {title: {display: true, text: "歷史年化波動（%）"}},
+                    y: {title: {display: true, text: "歷史估計年化報酬（%）"}}}}});
+            function lineChart(id, field, label, multiplier) {
+                const names = ["BL", "MVO", "等權重買入持有"];
+                const points = backtest.BL.points;
+                new Chart(document.getElementById(id), {type: "line", data: {labels: points.map(p => p.date),
+                    datasets: names.map((name, i) => ({label: name, data: backtest[name].points.map(p => p[field] * multiplier),
+                        borderColor: colors[i], borderWidth: 2, pointRadius: 0}))},
+                    options: {responsive: true, maintainAspectRatio: false, animation: false,
+                        scales: {x: {ticks: {maxTicksLimit: 7}}, y: {title: {display: true, text: label}}}}});
+            }
+            lineChart("wealthChart", "value", "資產價值（元）", 1);
+            lineChart("drawdownChart", "drawdown", "回撤（%）", 100);
+        } else {
+            document.getElementById("chart-fallback").hidden = false;
+        }
+    </script>
+    {% endif %}
+</body>
+</html>
